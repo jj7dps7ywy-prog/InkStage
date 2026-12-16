@@ -1,0 +1,19 @@
+{
+  "schema": 2,
+  "id": "rainy-conservatory",
+  "title": "雨夜琴房",
+  "subtitle": "",
+  "canvas": [
+    960,
+    540
+  ],
+  "fps": 24,
+  "dialogue_box_ratio": 0.25,
+  "default_style_anchor": "style-nocturne",
+  "default_style_prompt": "极具叙事张力的日系厚涂视觉小说插画，戏剧化光影，构图干净",
+  "chapter_order": [
+    "chapter-01"
+  ],
+  "created_at": "2026-12-09T15:16:10+00:00",
+  "updated_at": "2026-12-09T15:16:16+00:00"
+}

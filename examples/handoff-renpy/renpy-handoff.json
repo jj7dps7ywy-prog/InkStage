@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "label": "Ren'Py 本地交接（可选模板）",
+  "actions": {
+    "update": {
+      "label": "导出并更新工程",
+      "argv": ["{python}", "-X", "utf8", "-B", "handoff.py", "--source", "{workspace}", "update"]
+    },
+    "lint": {
+      "label": "检查脚本 (lint)",
+      "argv": ["{python}", "-X", "utf8", "-B", "handoff.py", "--source", "{workspace}", "lint"]
+    },
+    "play": {
+      "label": "启动 Ren'Py 试玩",
+      "argv": ["{python}", "-X", "utf8", "-B", "handoff.py", "--source", "{workspace}", "play"]
+    },
+    "build": {
+      "label": "打包发行版",
+      "argv": ["{python}", "-X", "utf8", "-B", "handoff.py", "--source", "{workspace}", "build"]
+    }
+  }
+}

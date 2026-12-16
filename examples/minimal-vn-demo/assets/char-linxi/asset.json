@@ -1,0 +1,52 @@
+{
+  "id": "char-linxi",
+  "kind": "character",
+  "title": "林汐",
+  "description": "",
+  "tags": [],
+  "parent_asset_id": null,
+  "style_anchor_id": null,
+  "character_ids": [],
+  "appearance": "黑长直微卷发尾，左侧佩戴细银色发卡，深蓝色学院风外套搭在肩头，神情克制冷静的少女钢琴手",
+  "prompt_brief": "",
+  "composition_note": "",
+  "negative_brief": "",
+  "leave_dialogue_space": false,
+  "blender": null,
+  "base_ref": null,
+  "selected_candidate_id": "c001",
+  "candidates": [
+    {
+      "id": "c001",
+      "original_name": "char.png",
+      "original": "original.png",
+      "original_sha256": "4fd706f3fc67bc362e27a70f5bb910e129d940b8a9c493ec6c51da217650b48f",
+      "normalized": "normalized.png",
+      "normalized_sha256": "edcacf5c2d63c3c21deef0381b73833c976ee3f8d53779c0f0a8e20b9792b50c",
+      "thumb": "thumb.jpg",
+      "align": null,
+      "metadata": null,
+      "source": "内置原创样片",
+      "model": null,
+      "prompt_used": null,
+      "credits": null,
+      "note": "人物设定占位卡",
+      "starred": false,
+      "archived": false,
+      "created_at": "2026-12-09T15:16:13+00:00",
+      "input_size": [
+        960,
+        540
+      ],
+      "size": [
+        960,
+        540
+      ],
+      "upscaled": false,
+      "aspect_padded": false,
+      "aspect_deviation": 0.0
+    }
+  ],
+  "created_at": "2026-12-09T15:16:12+00:00",
+  "updated_at": "2026-12-09T15:16:13+00:00"
+}

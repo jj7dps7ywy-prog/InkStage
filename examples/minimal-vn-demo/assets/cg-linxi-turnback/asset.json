@@ -1,0 +1,84 @@
+{
+  "id": "cg-linxi-turnback",
+  "kind": "cg",
+  "title": "主 CG · 琴前侧身回眸",
+  "description": "",
+  "tags": [],
+  "parent_asset_id": null,
+  "style_anchor_id": null,
+  "character_ids": [
+    "char-linxi"
+  ],
+  "appearance": "",
+  "prompt_brief": "高张力特写中近景 CG：林汐坐在三角钢琴前侧身回眸望向门口，右手食指刚按下中央 C 琴键，窗外雨影滑过脸颊。",
+  "composition_note": "人物位于画面右三分之一黄金分割点，视线具有穿透感。",
+  "negative_brief": "",
+  "leave_dialogue_space": true,
+  "blender": null,
+  "base_ref": "base_ref.png",
+  "selected_candidate_id": "c002",
+  "candidates": [
+    {
+      "id": "c001",
+      "original_name": "cg_c1.png",
+      "original": "original.png",
+      "original_sha256": "9cbfdc594ade003d21a864c0101044c5dc0d4a269ee7a0d6d843655b0b663381",
+      "normalized": "normalized.png",
+      "normalized_sha256": "0e8cb973c3afd51ba57fca9ab2e4d48f30eccac552b2ab0416b0fe2ffebb517b",
+      "thumb": "thumb.jpg",
+      "align": "align.png",
+      "metadata": null,
+      "source": "ComfyUI 本地生图候选",
+      "model": null,
+      "prompt_used": null,
+      "credits": null,
+      "note": "冷光较重，情绪清冷",
+      "starred": false,
+      "archived": false,
+      "created_at": "2026-12-09T15:16:15+00:00",
+      "input_size": [
+        960,
+        540
+      ],
+      "size": [
+        960,
+        540
+      ],
+      "upscaled": false,
+      "aspect_padded": false,
+      "aspect_deviation": 0.0
+    },
+    {
+      "id": "c002",
+      "original_name": "cg_c2.png",
+      "original": "original.png",
+      "original_sha256": "859f296b700d116e54f72a0ee2ef4b2592843e27817386bb1c33aac1c3ed6ff8",
+      "normalized": "normalized.png",
+      "normalized_sha256": "5df5fb056a2831b5ede20141c30b7070749aaee21f205d86af2647a0e5c1fc80",
+      "thumb": "thumb.jpg",
+      "align": "align.png",
+      "metadata": null,
+      "source": "外部生图导入候选",
+      "model": null,
+      "prompt_used": null,
+      "credits": null,
+      "note": "侧脸琥珀边缘光张力最强",
+      "starred": true,
+      "archived": false,
+      "created_at": "2026-12-09T15:16:16+00:00",
+      "input_size": [
+        960,
+        540
+      ],
+      "size": [
+        960,
+        540
+      ],
+      "upscaled": false,
+      "aspect_padded": false,
+      "aspect_deviation": 0.0
+    }
+  ],
+  "created_at": "2026-12-09T15:16:14+00:00",
+  "updated_at": "2026-12-09T15:16:16+00:00"
+}

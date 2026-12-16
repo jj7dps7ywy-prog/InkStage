@@ -1,0 +1,49 @@
+{
+  "id": "pv-teaser",
+  "title": "《雨夜琴房》先导预告 PV",
+  "description": "用琴房背景和回眸 CG 作为视频首帧参考，收齐片段后导出剪辑时间线。",
+  "clips": [
+    {
+      "id": "shot-01-empty-room",
+      "title": "空镜 · 雨影扫过琴键",
+      "seconds": 4.0,
+      "source_in": 0.0,
+      "start_asset_id": "bg-conservatory-rain",
+      "end_asset_id": null,
+      "prompt_brief": "固定广角镜头，窗外雨滴滑落，冷蓝色雨影在三角钢琴琴键上缓慢流动，室内寂静无人。",
+      "motion_note": "",
+      "keep_audio": false,
+      "audio_gain_db": 0.0,
+      "blender": null,
+      "selected_candidate_id": null,
+      "candidates": []
+    },
+    {
+      "id": "shot-02-turnback",
+      "title": "高光镜 · 按键与回眸",
+      "seconds": 5.0,
+      "source_in": 0.0,
+      "start_asset_id": "cg-linxi-turnback",
+      "end_asset_id": null,
+      "prompt_brief": "镜头极轻微推进，少女按下琴键后发丝微动，缓缓侧眸望向镜头方向，眼神克制而有张力。",
+      "motion_note": "",
+      "keep_audio": false,
+      "audio_gain_db": 0.0,
+      "blender": null,
+      "selected_candidate_id": null,
+      "candidates": []
+    }
+  ],
+  "audio_tracks": [
+    {
+      "file": "audio/piano_chord.wav",
+      "title": "重音和弦卡点",
+      "at": 4.0,
+      "source_in": 0.0,
+      "seconds": null,
+      "gain_db": -2.0
+    }
+  ],
+  "created_at": "2026-12-09T15:16:16+00:00",
+  "updated_at": "2026-12-09T15:16:16+00:00"
+}

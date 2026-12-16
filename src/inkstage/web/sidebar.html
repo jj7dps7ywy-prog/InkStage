@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inkstage</title>
+<style>
+/*InkSurfaceStyles*/
+:root{color-scheme:light dark;--bg:#fff;--ink:#172033;--hint:#536176;--rule:#d6dee9;--accent:#075ec8;--soft:#eef4fc;font:14px/1.55 system-ui,"Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums}
+@media(prefers-color-scheme:dark){:root{--bg:#191b20;--ink:#f2f4fa;--hint:#afbed3;--rule:#3e4858;--accent:#94c6ff;--soft:#222e40}}
+*{box-sizing:border-box;overflow-wrap:anywhere}
+body{margin:0 auto;padding:16px;max-width:660px;color:var(--ink);background:var(--bg)}
+header,.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+header{border-bottom:1px solid var(--rule);padding-bottom:13px;font-weight:650}
+header i{background:#075ec8;color:white;border-radius:8px;padding:3px 7px;font-style:normal}
+header span{font-size:12px;font-weight:500;color:var(--hint);margin-left:auto}
+h1{font-size:1.3rem;margin:20px 0 5px}
+p,small,label{display:block;color:var(--hint);margin:4px 0 12px;font-size:13px}
+button,textarea,input{border:1px solid var(--rule);padding:9px 11px;font:inherit;border-radius:9px;background:var(--bg);color:var(--ink);max-width:100%}
+button{cursor:pointer;font-weight:550;transition:background .15s}
+button:hover{background:var(--soft)}
+button:disabled{cursor:wait;opacity:.6}
+button[data-action="pack"],button[data-action="release"]{margin-top:12px}
+button[data-action="release"]{width:100%}
+main[inert]{opacity:.72;cursor:progress}
+button.primary{background:#075ec8;color:#fff;border-color:transparent}
+button.primary:hover{background:#064ea5}
+button.item{display:block;width:100%;text-align:left;margin:8px 0}
+button.item small{margin:2px 0 0;font-weight:400}
+input,textarea{display:block;width:100%;margin-top:6px;caret-color:var(--accent)}
+textarea{min-height:104px;resize:vertical}
+details{margin-top:12px;border-top:1px solid var(--rule)}
+summary{cursor:pointer;font-weight:600;padding:11px 0}
+li{margin:0 0 9px}
+ul{list-style:none;margin:0;padding:0}
+li small{margin:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#notice:not(:empty){background:var(--soft);padding:10px;border-radius:8px;margin:12px 0}
+</style></head><body>
+<header><i>墨</i>Inkstage<span id="state">正在连接</span></header>
+<div role="status" id="notice"></div><main></main>
+<script>
+"use strict";
+/*InkSurfaceScript*/
+const root=document.querySelector("main"), notice=document.querySelector("#notice"), state=document.querySelector("#state");
+const esc=s=>String(s??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+const requests=new Map();
+let n=0,key="",picked="",timer,clientOrigin="*",revision="",nick="",conflict;
+function send(method,params,id){
+  const message={jsonrpc:"2.0",method,params};
+  // postMessage preserves undefined properties. JSON-RPC notifications must omit id.
+  if(id!==undefined)message.id=id;
+  parent.postMessage(message,clientOrigin);
+}
+function rpc(method,params){
+  return new Promise((resolve,reject)=>{
+    const id=++n;
+    const timeout=setTimeout(()=>{requests.delete(id);reject(Error("宿主未响应，请刷新侧栏。"))},90000);
+    requests.set(id,m=>{clearTimeout(timeout);m.error?reject(Error(m.error.message)):resolve(m.result)});
+    send(method,params,id);
+  });
+}
+addEventListener("message",e=>{
+  if(e.source!==parent||!e.data||e.data.jsonrpc!=="2.0")return;
+  const m=e.data;
+  if(m.method==="ui/resource-teardown"){
+    clearInterval(timer);
+    if(key)action("release").catch(()=>{});
+    if(m.id!==undefined)parent.postMessage({jsonrpc:"2.0",id:m.id,result:{}},clientOrigin);
+    return;
+  }
+  if(m.method!==undefined)return;
+  const done=requests.get(m.id);
+  if(!done)return;
+  if(e.origin!=="null")clientOrigin=e.origin;
+  requests.delete(m.id);done(m);
+});
+async function action(action,extra={}){
+ const args={action,...extra};
+ if(key)args.session_key=key;
+ const r=await rpc("tools/call",{name:"inkstage_panel_action",arguments:args});
+ if(r.isError)throw Error(r.content[0].text);
+ return r.structuredContent||JSON.parse(r.content[0].text);
+}
+function context(){
+ rpc("ui/update-model-context",{content:[{type:"text",text:key?
+   "Inkstage 当前侧栏已选定作品。仅本会话调用工具时传 session_key="+key+"。禁止转发或显示此值。":"Inkstage 已释放编辑权。"}]}).catch(()=>{});
+}
+function picker(r){
+ state.textContent="未选择作品";
+ root.innerHTML='<h1>选择工作内容</h1><p>同一作品一次只允许一个会话编辑。</p>'+
+ '<label>会话备注（选填）<input maxlength="36" id="nick" placeholder="例如　第一章分镜" value="'+esc(nick)+'"></label>'+
+ r.projects.map(p=>'<button class="item" data-action="choose" data-path="'+esc(p.path)+'">'+esc(p.title)+'<small>'+esc(p.path)+'</small></button>').join("")+
+ '<button data-action="browse">选择其他目录或新建</button>';
+}
+function queue(p){
+ state.textContent="本会话编辑中";
+ const text=root.querySelector("textarea")?.value||"";
+ const open=new Set([...root.querySelectorAll("details[open]")].map(d=>d.id));
+ revision=p.revision;
+ root.innerHTML='<h1>'+esc(p.title)+'</h1><p>'+esc(nick)+'　'+p.chapters+' 章 · '+p.screens+' 幕'+
+   (p.new_chapters?" · 新编 "+p.new_chapters+" 章":"")+'</p>'+
+ '<div class="row"><button class="primary" data-action="window">打开离线工作台</button><button data-action="refresh">刷新</button></div>'+
+ '<details id="draft"><summary>自动编排</summary><label>输入故事，或留空使用项目原稿<textarea></textarea></label>'+
+ '<button data-action="draft">保存新增分镜</button></details>'+
+ (p.status==="receive"?"<p>收件箱有回图，请先在工作台核对。</p>":p.render.length?'<button data-action="pack">生成待渲染包</button>':"")+
+ (p.page?'<p>'+esc(p.page)+'</p>':"")+
+ [["render","待渲染"],["decisions","待决定"],["waiting","等参考图"]].map(([k,title])=>
+ '<details id="'+k+'"><summary>'+title+' · '+p[k].length+'</summary><ul>'+
+ (p[k].map(t=>'<li>'+esc(t.title)+'<small>'+esc([t.screen_id,t.requires?.join("、")].filter(Boolean).join(" · "))+'</small></li>').join("")||'<li>暂无任务</li>')+'</ul></details>').join("")+
+ '<button data-action="release">释放并切换作品</button>';
+ root.querySelector("textarea").value=text;
+ if(p.status==="needs_story")open.add("draft");else if(!open.size)open.add("render");
+ for(const id of open)document.getElementById(id).open=true;
+}
+async function select(resolve){
+ const r=await action(resolve?"resolve":"choose",{path:picked,label:nick,revision:conflict?.revision});
+ if(r.cancelled||r.changed){notice.textContent=r.changed?"占用状态已变，请重新选择。":"已保留原会话。";return picker(await action("list"))}
+ if(r.conflict){
+  conflict=r.conflict;state.textContent="作品已占用";
+  root.innerHTML='<h1>选择保留的会话</h1><p>'+esc(picked)+'</p><strong>'+esc(conflict.label)+'</strong><p>从 '+esc(conflict.since)+' 开始编辑。接管会停用原窗口，未保存的改动可能丢失。</p><div class="row"><button class="primary" data-action="list">保留原会话</button><button data-action="resolve">本会话接管…</button></div>';
+  return;
+ }
+ key=r.key;nick=r.label;context();queue(await action("refresh"));
+ clearInterval(timer);
+ timer=setInterval(async()=>{
+   if(!key||root.inert)return;
+   const prior=key;
+   try{await action("check")}catch(e){if(key===prior)lost(e)}
+ },4000);
+}
+function lost(e){
+ notice.textContent=e.message;
+ if(!/已由其他会话|已释放|请先在本会话/.test(e.message))return;
+ clearInterval(timer);key="";context();state.textContent="编辑权已释放";
+ const draft=root.querySelector("textarea")?.value;
+ root.innerHTML='<h1>此处已停止编辑</h1>'+(draft?'<label>可复制尚未保存的内容<textarea readonly>'+esc(draft)+'</textarea></label>':"")+'<button data-action="list">重新选择</button>';
+}
+root.onclick=async e=>{
+ const btn=e.target.closest("[data-action]");if(!btn||root.inert)return;
+ root.inert=true;notice.textContent="";
+ try{
+  const a=btn.dataset.action;
+  if(a==="choose"){picked=btn.dataset.path;nick=document.querySelector("#nick").value;await select(false)}
+  else if(a==="resolve")await select(true);
+  else if(a==="list"||a==="browse")picker(await action(a));
+  else if(a==="release"){
+    if(root.querySelector("textarea")?.value&&!await inkConfirm("这里输入的故事还没有保存。","释放编辑权？","放弃并释放","继续编辑",true))return;
+    await action(a);key="";nick="";clearInterval(timer);context();picker(await action("list"));
+  }else if(a==="window"){await action(a);notice.textContent="正在打开本机编辑窗口。"}
+  else{
+    const input=root.querySelector("textarea");
+    const p=await action(a,a==="refresh"?{}:{revision,...(a==="draft"&&input.value.trim()?{text:input.value}:{})});
+    if(a==="draft"&&p.new_chapters)input.value="";
+    queue(p);
+  }
+ }catch(err){lost(err)}finally{root.inert=false}
+};
+(async()=>{
+ await rpc("ui/initialize",{appInfo:{name:"Inkstage",version:"0.2.0"},appCapabilities:{},protocolVersion:"2026-01-26"});
+ send("ui/notifications/initialized",{});
+ picker(await action("list"));
+})().catch(e=>{state.textContent="未连接";lost(e)});
+</script></body></html>

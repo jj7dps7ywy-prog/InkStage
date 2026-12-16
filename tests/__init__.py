@@ -1,0 +1,1 @@
+"""Inkstage automated test suite."""

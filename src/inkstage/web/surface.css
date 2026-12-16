@@ -1,0 +1,35 @@
+/* Shared by the editor, detached offline sheets, picker and panel. */
+:root{
+  --is-sky:#edf1f8;--is-panel:rgba(255,255,255,.86);--is-field:#f2f5fa;
+  --is-ink:#101927;--is-note:#536075;--is-edge:#ccd5e2;--is-blue:#0462ca;
+  --is-glint:rgba(255,255,255,.94);--is-selected:#e1efff;--is-solid:#0562c9;
+}
+:root[data-theme="ios-dark"]{
+  color-scheme:dark;--is-sky:#10151f;--is-panel:rgba(32,40,55,.89);--is-field:#171e2b;
+  --is-ink:#f6f8fe;--is-note:#bbc7dd;--is-edge:#424e64;--is-blue:#92c7ff;
+  --is-glint:rgba(255,255,255,.09);--is-selected:#203f65;--is-solid:#0964cb;
+}
+:root[data-theme="studio"]{
+  --is-sky:#f4f6f5;--is-field:#f5f7f6;--is-blue:#115c59;--is-note:#526369;
+  --is-panel:#fff;--is-selected:#dfefeb;--is-edge:#d5dddb;--is-solid:#115c59;
+}
+.ink-sign{display:inline-grid;place-items:center;width:32px;height:32px;flex:none;background:var(--is-solid);color:#fff;border-radius:10px;font:600 16px/1 system-ui}
+.ink-brand{display:flex;align-items:center;gap:10px;color:var(--is-note);font:600 14px system-ui}
+dialog.ink-confirm{box-sizing:border-box;position:fixed;inset:0;max-width:calc(100vw - 28px);width:420px;max-height:calc(100dvh - 40px);
+  padding:24px;margin:auto;overflow:auto;color:var(--is-ink);font:14px/1.65 system-ui,"Microsoft YaHei UI",sans-serif;
+  background:var(--is-panel);border:1px solid var(--is-edge);border-radius:22px;text-align:left;
+  box-shadow:0 20px 72px #0f243333,inset 0 1px 0 var(--is-glint);backdrop-filter:blur(30px) saturate(145%)}
+.ink-confirm::backdrop{background:#0b162944;backdrop-filter:blur(4px)}
+.ink-confirm h2{font:650 20px/1.4 system-ui;margin:18px 0 6px;letter-spacing:0}
+.ink-confirm p{color:var(--is-note);white-space:pre-line;overflow-wrap:anywhere;margin:0 0 22px;font-size:14px}
+.ink-confirm .ink-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+.ink-confirm button{appearance:none;font:550 14px/1.45 system-ui;color:var(--is-ink);background:var(--is-field);
+  padding:10px 17px;border:1px solid var(--is-edge);border-radius:24px;cursor:pointer}
+.ink-confirm .ink-ok{color:#fff;background:var(--is-solid);border-color:transparent}
+.ink-confirm .ink-ok[data-risk="true"]{background:#b72f37}
+.ink-confirm button:hover{filter:brightness(.94)}
+.ink-confirm button:focus-visible{outline:2px solid var(--is-blue);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+  .ink-confirm[open]{animation:inkSurfaceIn .23s cubic-bezier(.2,.78,.25,1.12)}
+  @keyframes inkSurfaceIn{from{opacity:0;transform:translateY(8px) scale(.97)}}
+}

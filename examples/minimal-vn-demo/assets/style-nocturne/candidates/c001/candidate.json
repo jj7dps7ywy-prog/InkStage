@@ -1,0 +1,30 @@
+{
+  "id": "c001",
+  "original_name": "style.png",
+  "original": "original.png",
+  "original_sha256": "69ce044fe569eb66e9932c2721b1033c778b4c518c07abdfa144c92a50033aac",
+  "normalized": "normalized.png",
+  "normalized_sha256": "e31b2ace187ad4118a775e4434dc58f38fe450308a253148086d3c0559dce591",
+  "thumb": "thumb.jpg",
+  "align": null,
+  "metadata": null,
+  "source": "内置原创样片",
+  "model": null,
+  "prompt_used": null,
+  "credits": null,
+  "note": "全作基准色调锚点",
+  "starred": false,
+  "archived": false,
+  "created_at": "2026-12-09T15:16:12+00:00",
+  "input_size": [
+    960,
+    540
+  ],
+  "size": [
+    960,
+    540
+  ],
+  "upscaled": false,
+  "aspect_padded": false,
+  "aspect_deviation": 0.0
+}

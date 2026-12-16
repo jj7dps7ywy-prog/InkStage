@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "inkstage": {
+      "command": "python",
+      "args": [
+        "-X",
+        "utf8",
+        "-B",
+        "/path/to/inkstage/inkstage.py",
+        "mcp",
+        "-p",
+        "/path/to/your-vn-project"
+      ]
+    }
+  }
+}

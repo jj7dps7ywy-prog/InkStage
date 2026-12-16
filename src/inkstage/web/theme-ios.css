@@ -1,0 +1,530 @@
+/* ==========================================================================
+ * Inkstage Optional Visual Layer:
+ * Apple iOS 26 Liquid Glass × Google Material 3 Expressive (Light + Dark)
+ *
+ * - Floating Liquid Glass sidebar dock & sliding viscous selection lenses
+ * - Specular top-edge highlights, velocity-reactive glass shimmer & SVG refraction
+ * - Material 3 tonal surface harmony, generous continuous corners & clear hierarchy
+ * - Opaque elevated content cards (zero double-glass muddiness)
+ * - Scoped strictly to html[data-theme="ios"] and html[data-theme="ios-dark"].
+ * - Delete this file + its <link> in index.html to revert cleanly.
+ * ========================================================================== */
+
+html[data-theme="ios"],
+html[data-theme="ios-dark"] {
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "Google Sans Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  --tracking-tight:  -0.022em;
+  --tracking-snug:   -0.014em;
+  --tracking-normal:  0em;
+  --tracking-wide:    0.014em;
+  --leading-snug:     1.24;
+  --leading-normal:   1.46;
+
+  --radius-sm:      10px;
+  --radius-lg:      20px;
+  --radius-xl:      24px;
+  --radius-capsule: 999px;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-ios: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-instant: 100ms;
+  --dur-fast:    200ms;
+  --dur-base:    280ms;
+}
+
+/* ---------- 1. 清透玻璃 · 浅色（Apple Light + Material 3 Cool Tonal Canvas） ---------- */
+html[data-theme="ios"] {
+  color-scheme: light;
+  --sys-blue:   #0A7AFF;
+  --sys-green:  #28A745;
+  --sys-orange: #E87D00;
+  --sys-red:    #E53935;
+  --sys-purple: #8E44EC;
+
+  --bg:            #F2F4F9;   /* Material 3 soft cool mist canvas */
+  --surface:       #FFFFFF;   /* Crisp opaque card surface */
+  --surface-soft:  #F7F9FC;   /* Tonal container low */
+  --surface-muted: rgba(110, 120, 140, 0.10);
+
+  --ink:           #111318;
+  --ink-soft:      rgba(28, 32, 42, 0.80);
+  --muted:         rgba(54, 62, 78, 0.62);
+  --line:          rgba(28, 36, 54, 0.09);
+  --line-strong:   rgba(28, 36, 54, 0.18);
+
+  --accent:        var(--sys-blue);
+  --accent-hover:  #0062D6;
+  --accent-wash:   rgba(10, 122, 255, 0.12);
+  --accent-line:   rgba(10, 122, 255, 0.24);
+  --ok:            #1D8348;
+  --ok-wash:       rgba(40, 167, 69, 0.12);
+  --ok-line:       rgba(40, 167, 69, 0.26);
+  --warn:          #B25000;
+  --warn-wash:     rgba(232, 125, 0, 0.12);
+  --warn-line:     rgba(232, 125, 0, 0.26);
+  --render:        #4F46E5;
+  --render-wash:   rgba(79, 70, 229, 0.11);
+  --render-line:   rgba(79, 70, 229, 0.24);
+  --danger:        #D70015;
+  --stage-bg:      #0B0C10;
+
+  /* 4-Layer Apple Liquid Glass tokens */
+  --glass-dock:    rgba(255, 255, 255, 0.72);
+  --glass-bar:     rgba(246, 248, 252, 0.76);
+  --glass-thick:   rgba(255, 255, 255, 0.88);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.42),
+    0 0 0 0.5px rgba(15, 23, 42, 0.06),
+    0 10px 32px rgba(15, 23, 42, 0.07);
+
+  /* Viscous sliding glass lens capsule */
+  --lens-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(242, 247, 255, 0.84) 100%);
+  --lens-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(10, 122, 255, 0.14),
+    0 0 0 0.5px rgba(10, 122, 255, 0.22),
+    0 4px 14px rgba(10, 122, 255, 0.14),
+    0 1px 3px rgba(15, 23, 42, 0.08);
+  --lens-moving-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 0 0 12px rgba(10, 122, 255, 0.14),
+    0 0 0 0.5px rgba(10, 122, 255, 0.34),
+    0 8px 22px rgba(10, 122, 255, 0.20);
+
+  --fill-1: rgba(110, 120, 140, 0.18);
+  --fill-3: rgba(110, 120, 140, 0.10);
+  --fill-4: rgba(110, 120, 140, 0.06);
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 16px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 4px 18px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 20px 54px rgba(15, 23, 42, 0.15);
+}
+
+/* ---------- 2. 液态暗室 · 深色（Elevated Dark Surfaces for High-Tension CG） ---------- */
+html[data-theme="ios-dark"] {
+  color-scheme: dark;
+  --sys-blue:   #389BFF;
+  --sys-green:  #30D158;
+  --sys-orange: #FF9F0A;
+  --sys-red:    #FF453A;
+  --sys-purple: #BF5AF2;
+
+  --bg:            #090B0F;   /* Deep darkroom void */
+  --surface:       #151820;   /* Primary elevated surface (lighter than bg) */
+  --surface-soft:  #1E222D;   /* Nested tonal container */
+  --surface-muted: rgba(148, 163, 184, 0.14);
+
+  --ink:           #F8FAFC;
+  --ink-soft:      rgba(236, 241, 250, 0.90);
+  --muted:         rgba(206, 216, 234, 0.74);
+  --line:          rgba(148, 163, 184, 0.18);
+  --line-strong:   rgba(148, 163, 184, 0.34);
+
+  --accent:        var(--sys-blue);
+  --accent-hover:  #60B0FF;
+  --accent-wash:   rgba(56, 155, 255, 0.18);
+  --accent-line:   rgba(56, 155, 255, 0.36);
+  --ok:            #30D158;
+  --ok-wash:       rgba(48, 209, 88, 0.18);
+  --ok-line:       rgba(48, 209, 88, 0.32);
+  --warn:          #FFD60A;
+  --warn-wash:     rgba(255, 214, 10, 0.16);
+  --warn-line:     rgba(255, 214, 10, 0.30);
+  --render:        #8B87FF;
+  --render-wash:   rgba(125, 122, 255, 0.22);
+  --render-line:   rgba(125, 122, 255, 0.38);
+  --danger:        #FF453A;
+  --stage-bg:      #050608;
+
+  --glass-dock:    rgba(22, 26, 34, 0.74);
+  --glass-bar:     rgba(16, 19, 26, 0.76);
+  --glass-thick:   rgba(24, 28, 38, 0.88);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.06),
+    0 0 0 0.5px rgba(0, 0, 0, 0.55),
+    0 12px 36px rgba(0, 0, 0, 0.52);
+
+  --lens-bg: linear-gradient(180deg, rgba(64, 78, 104, 0.56) 0%, rgba(36, 46, 66, 0.52) 100%);
+  --lens-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0 rgba(56, 155, 255, 0.22),
+    0 0 0 0.5px rgba(120, 190, 255, 0.30),
+    0 6px 18px rgba(0, 0, 0, 0.42);
+  --lens-moving-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
+    inset 0 0 14px rgba(56, 155, 255, 0.28),
+    0 0 0 0.5px rgba(120, 190, 255, 0.52),
+    0 10px 26px rgba(10, 132, 255, 0.28);
+
+  --fill-1: rgba(148, 163, 184, 0.24);
+  --fill-3: rgba(148, 163, 184, 0.14);
+  --fill-4: rgba(148, 163, 184, 0.09);
+
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.34);
+  --shadow-md: 0 6px 24px rgba(0, 0, 0, 0.46);
+  --shadow-lg: 0 20px 56px rgba(0, 0, 0, 0.66);
+}
+
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition: none !important;
+}
+
+/* ---------- 柔和环境底光（独立固定合成层，杜绝 background-attachment: fixed 滚动重绘卡顿） ---------- */
+html[data-theme="ios"] body,
+html[data-theme="ios-dark"] body {
+  font-family: var(--font-sans);
+  font-optical-sizing: auto;
+  letter-spacing: var(--tracking-normal);
+  line-height: var(--leading-normal);
+  background-color: var(--bg);
+  color: var(--ink);
+}
+html[data-theme="ios"] body::before,
+html[data-theme="ios-dark"] body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  contain: strict;
+  background-image:
+    radial-gradient(38% 36% at 6% 12%, rgba(10, 122, 255, 0.075), transparent 72%),
+    radial-gradient(32% 32% at 94% 8%, rgba(142, 68, 236, 0.055), transparent 74%);
+}
+html[data-theme="ios-dark"] body::before {
+  background-image:
+    radial-gradient(40% 38% at 6% 14%, rgba(56, 155, 255, 0.11), transparent 72%),
+    radial-gradient(34% 34% at 92% 6%, rgba(139, 92, 246, 0.09), transparent 72%);
+}
+
+html[data-theme="ios"] h1, html[data-theme="ios"] h2, html[data-theme="ios"] h3,
+html[data-theme="ios-dark"] h1, html[data-theme="ios-dark"] h2, html[data-theme="ios-dark"] h3 {
+  letter-spacing: var(--tracking-snug);
+  line-height: var(--leading-snug);
+  font-weight: 640;
+}
+
+/* ---------- Chrome Layer 1: 悬浮液态玻璃侧边栏（60fps 轻量高斯模糊） ---------- */
+html[data-theme="ios"] .sidebar-dock,
+html[data-theme="ios-dark"] .sidebar-dock {
+  margin: 12px 0 12px 12px;
+  height: calc(100vh - 24px);
+  top: 12px;
+  border-radius: var(--radius-xl);
+  border: none;
+  background: var(--glass-dock);
+  -webkit-backdrop-filter: blur(16px) saturate(165%);
+          backdrop-filter: blur(16px) saturate(165%);
+  box-shadow: var(--glass-shadow);
+}
+
+html[data-theme="ios"] .brand-mark,
+html[data-theme="ios-dark"] .brand-mark {
+  border-radius: 11px;
+  background: linear-gradient(180deg, #2596FF 0%, #0066E6 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42), 0 3px 10px rgba(10, 122, 255, 0.30);
+}
+
+/* ---------- 核心交互：iOS 26 粘滞滑动液态玻璃选中框（纯 GPU 合成，零 SVG 折射掉帧） ---------- */
+html[data-theme="ios"] .liquid-nav-pill,
+html[data-theme="ios-dark"] .liquid-nav-pill,
+html[data-theme="ios"] .liquid-seg-pill,
+html[data-theme="ios-dark"] .liquid-seg-pill {
+  border: none;
+  background: var(--lens-bg);
+  box-shadow: var(--lens-shadow);
+  transition: box-shadow 180ms var(--ease-out), opacity 140ms var(--ease-out);
+}
+
+/* 液态胶囊高速滑移时边缘高光随速度增强 */
+html[data-theme="ios"] .liquid-nav-pill.is-moving,
+html[data-theme="ios-dark"] .liquid-nav-pill.is-moving,
+html[data-theme="ios"] .liquid-seg-pill.is-moving,
+html[data-theme="ios-dark"] .liquid-seg-pill.is-moving {
+  box-shadow: var(--lens-moving-shadow);
+}
+
+/* Pointer-down 液态玻璃吸光透镜微胀反馈 */
+html[data-theme="ios"] .liquid-nav-pill.is-pressed,
+html[data-theme="ios-dark"] .liquid-nav-pill.is-pressed,
+html[data-theme="ios"] .liquid-seg-pill.is-pressed,
+html[data-theme="ios-dark"] .liquid-seg-pill.is-pressed {
+  filter: brightness(1.05);
+  box-shadow: var(--lens-moving-shadow);
+}
+
+html[data-theme="ios"] .nav-group-toggle:hover,
+html[data-theme="ios-dark"] .nav-group-toggle:hover {
+  background: var(--fill-4);
+}
+html[data-theme="ios"] .nav-item[aria-current="page"],
+html[data-theme="ios-dark"] .nav-item[aria-current="page"] {
+  color: var(--accent);
+}
+html[data-theme="ios-dark"] .nav-item[aria-current="page"] {
+  color: #FFFFFF;
+}
+
+/* ---------- Chrome Layer 2: 极简悬浮上下文顶条 ---------- */
+html[data-theme="ios"] .topbar,
+html[data-theme="ios-dark"] .topbar {
+  background: var(--glass-bar);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+          backdrop-filter: blur(14px) saturate(160%);
+  border-bottom: none;
+  box-shadow: inset 0 -0.5px 0 var(--line);
+}
+
+/* ---------- 滑动分段槽 ---------- */
+html[data-theme="ios"] .segmented,
+html[data-theme="ios-dark"] .segmented {
+  background: var(--fill-3);
+  border: none;
+  padding: 3.5px;
+  gap: 2px;
+}
+html[data-theme="ios"] .seg-btn,
+html[data-theme="ios-dark"] .seg-btn {
+  color: var(--muted);
+}
+html[data-theme="ios"] .seg-btn[aria-pressed="true"],
+html[data-theme="ios-dark"] .seg-btn[aria-pressed="true"] {
+  color: var(--ink);
+  font-weight: 650;
+}
+
+/* ---------- 内容表面：不透明纯净圆角卡（绝不双重毛玻璃） ---------- */
+html[data-theme="ios"] .card,
+html[data-theme="ios"] .disclosure-card,
+html[data-theme="ios"] .video-clip-card,
+html[data-theme="ios-dark"] .card,
+html[data-theme="ios-dark"] .disclosure-card,
+html[data-theme="ios-dark"] .video-clip-card {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  border: 0.5px solid var(--line);
+  box-shadow: var(--shadow-sm);
+}
+
+html[data-theme="ios"] .vn-stage,
+html[data-theme="ios-dark"] .vn-stage {
+  border-radius: 16px;
+  box-shadow: var(--shadow-md);
+}
+
+/* ---------- 按钮与控件（Apple Capsule + Material 3 Tonal） ---------- */
+html[data-theme="ios"] .btn,
+html[data-theme="ios-dark"] .btn {
+  border-radius: var(--radius-capsule);
+  border: none;
+  background: var(--fill-3);
+  color: var(--ink);
+  font-weight: 600;
+}
+html[data-theme="ios"] .btn:hover:not(:disabled),
+html[data-theme="ios-dark"] .btn:hover:not(:disabled) {
+  background: var(--fill-1);
+  color: var(--ink);
+}
+html[data-theme="ios"] .btn.primary,
+html[data-theme="ios-dark"] .btn.primary {
+  background: var(--accent);
+  color: #FFFFFF;
+}
+html[data-theme="ios"] .btn.primary:hover:not(:disabled),
+html[data-theme="ios-dark"] .btn.primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  color: #FFFFFF;
+}
+html[data-theme="ios"] .btn.primary.subtle,
+html[data-theme="ios-dark"] .btn.primary.subtle {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+html[data-theme="ios"] .btn.primary.subtle:hover:not(:disabled),
+html[data-theme="ios-dark"] .btn.primary.subtle:hover:not(:disabled) {
+  background: var(--accent);
+  color: #FFFFFF;
+}
+html[data-theme="ios"] .btn.ok,
+html[data-theme="ios-dark"] .btn.ok {
+  background: var(--ok); color: #FFFFFF;
+}
+html[data-theme="ios"] .btn.render,
+html[data-theme="ios-dark"] .btn.render {
+  background: var(--render-wash); color: var(--render);
+}
+html[data-theme="ios"] .btn.subtle,
+html[data-theme="ios-dark"] .btn.subtle {
+  background: var(--fill-4); color: var(--ink);
+}
+html[data-theme="ios"] .btn.subtle:hover:not(:disabled),
+html[data-theme="ios-dark"] .btn.subtle:hover:not(:disabled) {
+  background: var(--fill-3);
+}
+html[data-theme="ios"] .btn.danger,
+html[data-theme="ios-dark"] .btn.danger {
+  background: rgba(255, 69, 58, 0.13); color: var(--danger);
+}
+html[data-theme="ios"] .icon-btn,
+html[data-theme="ios-dark"] .icon-btn {
+  border: none; background: var(--fill-4);
+}
+html[data-theme="ios"] .icon-btn:hover,
+html[data-theme="ios-dark"] .icon-btn:hover {
+  background: var(--fill-3);
+}
+
+/* ---------- 表单与暗色选项可读性 ---------- */
+html[data-theme="ios"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+html[data-theme="ios"] select,
+html[data-theme="ios"] textarea,
+html[data-theme="ios-dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+html[data-theme="ios-dark"] select,
+html[data-theme="ios-dark"] textarea {
+  border-radius: 12px;
+  border: 0.5px solid var(--line-strong);
+  background: var(--surface-soft);
+  color: var(--ink);
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+html[data-theme="ios"] input:focus, html[data-theme="ios"] select:focus, html[data-theme="ios"] textarea:focus,
+html[data-theme="ios-dark"] input:focus, html[data-theme="ios-dark"] select:focus, html[data-theme="ios-dark"] textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-wash);
+}
+html[data-theme="ios-dark"] option { background: #1E222D; color: #F8FAFC; }
+
+/* ---------- 列表卡片与语义胶囊 ---------- */
+html[data-theme="ios"] .screen-card,
+html[data-theme="ios-dark"] .screen-card {
+  border-radius: 13px;
+  background: var(--fill-4);
+}
+html[data-theme="ios"] .screen-card:hover,
+html[data-theme="ios-dark"] .screen-card:hover {
+  background: var(--fill-3);
+}
+html[data-theme="ios"] .screen-card[aria-pressed="true"],
+html[data-theme="ios-dark"] .screen-card[aria-pressed="true"] {
+  background: var(--accent-wash);
+  border-color: var(--accent-line);
+}
+html[data-theme="ios"] .cand-tile:hover,
+html[data-theme="ios-dark"] .cand-tile:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+html[data-theme="ios"] .badge-num.has-items,
+html[data-theme="ios-dark"] .badge-num.has-items {
+  background: var(--sys-red); color: #FFFFFF;
+}
+html[data-theme="ios-dark"] .pill.cg { background: rgba(255, 55, 95, 0.20); color: #FF8AA2; border-color: transparent; }
+html[data-theme="ios-dark"] .pill.bg { background: rgba(56, 155, 255, 0.20); color: #8AC4FF; border-color: transparent; }
+html[data-theme="ios-dark"] .pill.character { background: rgba(191, 90, 242, 0.22); color: #E0A8FF; border-color: transparent; }
+html[data-theme="ios-dark"] .pill.prop { background: rgba(255, 159, 10, 0.22); color: #FFC266; border-color: transparent; }
+html[data-theme="ios-dark"] .pill.style_anchor { background: rgba(255, 214, 10, 0.18); color: #FFE159; border-color: transparent; }
+html[data-theme="ios-dark"] .pill.diff { background: rgba(48, 209, 88, 0.20); color: #6CE58E; border-color: transparent; }
+html[data-theme="ios-dark"] .pill.interlude { background: rgba(139, 135, 255, 0.22); color: #C2C0FF; border-color: transparent; }
+
+/* ---------- Chrome Layer 3: Thick Liquid Glass Drawer & Toast ---------- */
+html[data-theme="ios"] .drawer,
+html[data-theme="ios-dark"] .drawer {
+  background: var(--glass-thick);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+          backdrop-filter: blur(18px) saturate(165%);
+  border-left: none;
+  border-top-left-radius: var(--radius-xl);
+  border-bottom-left-radius: var(--radius-xl);
+  box-shadow: var(--glass-shadow), var(--shadow-lg);
+  will-change: transform, opacity;
+  transition: transform 220ms var(--ease-ios), opacity 160ms var(--ease-out);
+}
+@starting-style {
+  html[data-theme="ios"] .drawer:not([hidden]),
+  html[data-theme="ios-dark"] .drawer:not([hidden]) {
+    transform: translateX(28px);
+    opacity: 0;
+  }
+}
+
+html[data-theme="ios"] .toast,
+html[data-theme="ios-dark"] .toast {
+  border-radius: var(--radius-capsule);
+  background: var(--glass-thick);
+  color: var(--ink);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+          backdrop-filter: blur(24px) saturate(180%);
+  border: none;
+  box-shadow: var(--glass-shadow);
+}
+html[data-theme="ios"] .toast.error,
+html[data-theme="ios-dark"] .toast.error {
+  color: var(--danger);
+}
+
+@media (max-width: 920px) {
+  html[data-theme="ios"] .sidebar-dock,
+  html[data-theme="ios-dark"] .sidebar-dock {
+    margin: 0; height: 100vh; top: 0;
+    border-radius: 0 var(--radius-xl) var(--radius-xl) 0;
+  }
+}
+
+/* ---------- 三大无障碍回退（非可选项） ---------- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-theme="ios"] .sidebar-dock,
+  html[data-theme="ios"] .topbar,
+  html[data-theme="ios"] .drawer,
+  html[data-theme="ios"] .toast { background: rgba(255, 255, 255, 0.96); }
+  html[data-theme="ios-dark"] .sidebar-dock,
+  html[data-theme="ios-dark"] .topbar,
+  html[data-theme="ios-dark"] .drawer,
+  html[data-theme="ios-dark"] .toast { background: rgba(22, 26, 34, 0.96); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-theme="ios"] .sidebar-dock,
+  html[data-theme="ios"] .topbar,
+  html[data-theme="ios"] .drawer,
+  html[data-theme="ios"] .toast,
+  html[data-theme="ios"] .liquid-nav-pill,
+  html[data-theme="ios"] .liquid-seg-pill,
+  html[data-theme="ios-dark"] .sidebar-dock,
+  html[data-theme="ios-dark"] .topbar,
+  html[data-theme="ios-dark"] .drawer,
+  html[data-theme="ios-dark"] .toast,
+  html[data-theme="ios-dark"] .liquid-nav-pill,
+  html[data-theme="ios-dark"] .liquid-seg-pill {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+            backdrop-filter: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme="ios"] *,
+  html[data-theme="ios-dark"] * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  html[data-theme="ios"] .sidebar-dock,
+  html[data-theme="ios"] .card,
+  html[data-theme="ios"] .liquid-nav-pill,
+  html[data-theme="ios-dark"] .sidebar-dock,
+  html[data-theme="ios-dark"] .card,
+  html[data-theme="ios-dark"] .liquid-nav-pill {
+    box-shadow: 0 0 0 1px var(--ink);
+  }
+}

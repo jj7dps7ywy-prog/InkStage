@@ -1,0 +1,30 @@
+{
+  "id": "c001",
+  "original_name": "bg_c1.png",
+  "original": "original.png",
+  "original_sha256": "caf48947a7ddbfb56ef173071a6904bf935b224371fbf085dcca86fd0b133cf3",
+  "normalized": "normalized.png",
+  "normalized_sha256": "5b026a1ce72e727bdd4eacf487cc6c4140671223cffc791beadea9d398f54da1",
+  "thumb": "thumb.jpg",
+  "align": "align.png",
+  "metadata": null,
+  "source": "样片候选 A",
+  "model": null,
+  "prompt_used": null,
+  "credits": null,
+  "note": "偏暗冷蓝调",
+  "starred": false,
+  "archived": false,
+  "created_at": "2026-12-09T15:16:14+00:00",
+  "input_size": [
+    960,
+    540
+  ],
+  "size": [
+    960,
+    540
+  ],
+  "upscaled": false,
+  "aspect_padded": false,
+  "aspect_deviation": 0.0
+}

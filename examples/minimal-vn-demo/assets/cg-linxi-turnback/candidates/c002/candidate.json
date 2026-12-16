@@ -1,0 +1,30 @@
+{
+  "id": "c002",
+  "original_name": "cg_c2.png",
+  "original": "original.png",
+  "original_sha256": "859f296b700d116e54f72a0ee2ef4b2592843e27817386bb1c33aac1c3ed6ff8",
+  "normalized": "normalized.png",
+  "normalized_sha256": "5df5fb056a2831b5ede20141c30b7070749aaee21f205d86af2647a0e5c1fc80",
+  "thumb": "thumb.jpg",
+  "align": "align.png",
+  "metadata": null,
+  "source": "外部生图导入候选",
+  "model": null,
+  "prompt_used": null,
+  "credits": null,
+  "note": "侧脸琥珀边缘光张力最强",
+  "starred": true,
+  "archived": false,
+  "created_at": "2026-12-09T15:16:16+00:00",
+  "input_size": [
+    960,
+    540
+  ],
+  "size": [
+    960,
+    540
+  ],
+  "upscaled": false,
+  "aspect_padded": false,
+  "aspect_deviation": 0.0
+}

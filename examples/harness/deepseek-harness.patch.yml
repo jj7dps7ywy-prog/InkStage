@@ -1,0 +1,21 @@
+# Inkstage MCP client plugin patch for DeepSeek Harness (deepseek-ai/deepseek-harness, dsh)
+# Usage:
+#   1. Copy skills/inkstage/ to ~/.dsh/skills/inkstage/ (or reference via assetRoot).
+#   2. Launch DeepSeek Harness with this patch (or merge into your cordis.yml profile):
+#        dsh --profile tui --patch /path/to/deepseek-harness.patch.yml
+#   Tools will register under namespace: mcp__inkstage__inkstage_*
+
+- id: mcp-inkstage
+  name: '@deepseek-ai/dsh-mcp-client'
+  config:
+    serverName: inkstage
+    transport: stdio
+    command: python
+    args:
+      - '-X'
+      - 'utf8'
+      - '-B'
+      - '/path/to/inkstage/inkstage.py'
+      - 'mcp'
+      - '-p'
+      - '/path/to/your-vn-project'

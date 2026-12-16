@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="ios">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inkstage · 生图交接</title>
+<link rel="icon" href="data:,">
+<style>/*HandoffStyles*/</style>
+</head>
+<body>
+<header>
+  <div class="identity"><span class="mark" aria-hidden="true">墨</span>
+    <div><strong id="project"></strong><div class="meta" id="batch"></div></div>
+  </div>
+  <div class="tools">
+    <select id="appearance" aria-label="交接包外观" title="与墨台工作台共享外观">
+      <option value="ios">清透玻璃</option><option value="ios-dark">液态暗室</option><option value="studio">经典画室</option>
+    </select>
+    <button id="folders">文件位置</button>
+    <select id="channel" aria-label="提示词格式">
+      <option value="conversational">Flow / Gemini</option><option value="node">节点参数</option>
+    </select>
+  </div>
+</header>
+<div class="workspace">
+  <aside>
+    <div class="filters">
+      <div class="row"><input id="query" type="search" aria-label="查找镜头" placeholder="查找镜头、编号"><select id="group" aria-label="按类型筛选"></select></div>
+      <div class="row"><button id="ready" aria-pressed="false">可做衍生</button><span id="hits" class="meta" role="status"></span></div>
+    </div>
+    <nav id="shots" aria-label="交接镜头"></nav>
+  </aside>
+  <main>
+    <section id="direction"></section>
+    <article id="task" class="card"></article>
+  </main>
+</div>
+<dialog id="manual"><form method="dialog"><button class="close">关闭</button></form><h2>手动复制</h2><textarea readonly aria-label="待复制内容"></textarea></dialog>
+<dialog id="info"><form method="dialog"><button class="close">关闭</button></form><h2>文件位置</h2><div id="paths"></div></dialog>
+<div id="notice" role="status" hidden></div>
+<script>
+const DATA = /*HandoffData*/;
+/*HandoffScript*/
+</script>
+</body>
+</html>

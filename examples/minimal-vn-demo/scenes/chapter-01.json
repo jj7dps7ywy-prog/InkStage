@@ -1,0 +1,71 @@
+{
+  "id": "chapter-01",
+  "title": "第一章：雨夜琴房",
+  "summary": "原创开源演示章节：包含固定场景、多候选张力 CG、和弦事件音与分支选项",
+  "source_manuscript": "manuscript/01_rainy_conservatory.md",
+  "screens": [
+    {
+      "id": "s001",
+      "asset_id": "bg-conservatory-rain",
+      "overlay_ids": [],
+      "speaker": "",
+      "text": "十一点的旧琴房没有开顶灯，窗外的雨声敲在玻璃上。",
+      "bgm": null,
+      "sfx": null,
+      "voice": null,
+      "transition": null,
+      "tension_note": "幽暗空旷的旧琴房，窗外雨夜冷蓝月光斜切三角钢琴琴键，无人前景",
+      "choices": []
+    },
+    {
+      "id": "s002",
+      "asset_id": "bg-conservatory-rain",
+      "overlay_ids": [],
+      "speaker": "",
+      "text": "推开门时，墙角的旧谱架轻轻晃了一下。琴凳边还坐着一个人。",
+      "bgm": null,
+      "sfx": null,
+      "voice": null,
+      "transition": null,
+      "tension_note": "",
+      "choices": []
+    },
+    {
+      "id": "s003",
+      "asset_id": "cg-linxi-turnback",
+      "overlay_ids": [],
+      "speaker": "林汐",
+      "text": "你比约定的时间，晚了整整七分钟。",
+      "bgm": null,
+      "sfx": "audio/piano_chord.wav",
+      "voice": null,
+      "transition": null,
+      "tension_note": "高张力主 CG，林汐在三角钢琴前侧身回眸，指尖按下单音，冷蓝雨影与微弱暖光交错",
+      "choices": [
+        {
+          "text": "诚实解释被暴雨困在车站",
+          "jump": "s004"
+        },
+        {
+          "text": "安静走过去翻开琴谱",
+          "jump": "s004"
+        }
+      ]
+    },
+    {
+      "id": "s004",
+      "asset_id": "cg-linxi-turnback",
+      "overlay_ids": [],
+      "speaker": "林汐",
+      "text": "算了……谱子还在老位置，趁雨没停，把最后一段合完吧。",
+      "bgm": null,
+      "sfx": null,
+      "voice": null,
+      "transition": null,
+      "tension_note": "",
+      "choices": []
+    }
+  ],
+  "created_at": "2026-12-09T15:16:16+00:00",
+  "updated_at": "2026-12-09T15:16:16+00:00"
+}

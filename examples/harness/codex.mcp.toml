@@ -1,0 +1,8 @@
+# Inkstage MCP configuration for OpenAI Codex CLI
+# Merge into ~/.codex/config.toml or your project's .codex/config.toml,
+# or run:
+#   codex mcp add inkstage -- python -X utf8 -B "/path/to/inkstage/inkstage.py" mcp -p "/path/to/your-vn-project"
+
+[mcp_servers.inkstage]
+command = "python"
+args = ["-X", "utf8", "-B", "/path/to/inkstage/inkstage.py", "mcp", "-p", "/path/to/your-vn-project"]

@@ -1,0 +1,82 @@
+{
+  "id": "bg-conservatory-rain",
+  "kind": "bg",
+  "title": "旧琴房 · 雨夜未开灯",
+  "description": "",
+  "tags": [],
+  "parent_asset_id": null,
+  "style_anchor_id": null,
+  "character_ids": [],
+  "appearance": "",
+  "prompt_brief": "深夜未开顶灯的学院旧琴房，落地窗外暴雨如注，冷蓝色路灯光斜照在三角钢琴黑白琴键与木地板上。",
+  "composition_note": "广角固定机位，钢琴位于中景偏左，右侧留出人物入画空间。",
+  "negative_brief": "",
+  "leave_dialogue_space": true,
+  "blender": null,
+  "base_ref": "base_ref.png",
+  "selected_candidate_id": "c002",
+  "candidates": [
+    {
+      "id": "c001",
+      "original_name": "bg_c1.png",
+      "original": "original.png",
+      "original_sha256": "caf48947a7ddbfb56ef173071a6904bf935b224371fbf085dcca86fd0b133cf3",
+      "normalized": "normalized.png",
+      "normalized_sha256": "5b026a1ce72e727bdd4eacf487cc6c4140671223cffc791beadea9d398f54da1",
+      "thumb": "thumb.jpg",
+      "align": "align.png",
+      "metadata": null,
+      "source": "样片候选 A",
+      "model": null,
+      "prompt_used": null,
+      "credits": null,
+      "note": "偏暗冷蓝调",
+      "starred": false,
+      "archived": false,
+      "created_at": "2026-12-09T15:16:14+00:00",
+      "input_size": [
+        960,
+        540
+      ],
+      "size": [
+        960,
+        540
+      ],
+      "upscaled": false,
+      "aspect_padded": false,
+      "aspect_deviation": 0.0
+    },
+    {
+      "id": "c002",
+      "original_name": "bg_c2.png",
+      "original": "original.png",
+      "original_sha256": "71007434e6a3f16f7138048a63854aa454d973f270ac73278f24897d17f9d891",
+      "normalized": "normalized.png",
+      "normalized_sha256": "1c447d7876920b738df5edc95f430af1690482363511506789f76ff6c32a8bd3",
+      "thumb": "thumb.jpg",
+      "align": "align.png",
+      "metadata": null,
+      "source": "样片候选 B",
+      "model": null,
+      "prompt_used": null,
+      "credits": null,
+      "note": "琴键反光更清晰",
+      "starred": true,
+      "archived": false,
+      "created_at": "2026-12-09T15:16:14+00:00",
+      "input_size": [
+        960,
+        540
+      ],
+      "size": [
+        960,
+        540
+      ],
+      "upscaled": false,
+      "aspect_padded": false,
+      "aspect_deviation": 0.0
+    }
+  ],
+  "created_at": "2026-12-09T15:16:13+00:00",
+  "updated_at": "2026-12-09T15:16:14+00:00"
+}

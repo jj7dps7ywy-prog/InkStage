@@ -1,0 +1,30 @@
+{
+  "id": "c001",
+  "original_name": "char.png",
+  "original": "original.png",
+  "original_sha256": "4fd706f3fc67bc362e27a70f5bb910e129d940b8a9c493ec6c51da217650b48f",
+  "normalized": "normalized.png",
+  "normalized_sha256": "edcacf5c2d63c3c21deef0381b73833c976ee3f8d53779c0f0a8e20b9792b50c",
+  "thumb": "thumb.jpg",
+  "align": null,
+  "metadata": null,
+  "source": "内置原创样片",
+  "model": null,
+  "prompt_used": null,
+  "credits": null,
+  "note": "人物设定占位卡",
+  "starred": false,
+  "archived": false,
+  "created_at": "2026-12-09T15:16:13+00:00",
+  "input_size": [
+    960,
+    540
+  ],
+  "size": [
+    960,
+    540
+  ],
+  "upscaled": false,
+  "aspect_padded": false,
+  "aspect_deviation": 0.0
+}

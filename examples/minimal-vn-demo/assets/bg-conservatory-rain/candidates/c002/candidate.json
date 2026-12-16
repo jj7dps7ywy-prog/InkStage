@@ -1,0 +1,30 @@
+{
+  "id": "c002",
+  "original_name": "bg_c2.png",
+  "original": "original.png",
+  "original_sha256": "71007434e6a3f16f7138048a63854aa454d973f270ac73278f24897d17f9d891",
+  "normalized": "normalized.png",
+  "normalized_sha256": "1c447d7876920b738df5edc95f430af1690482363511506789f76ff6c32a8bd3",
+  "thumb": "thumb.jpg",
+  "align": "align.png",
+  "metadata": null,
+  "source": "样片候选 B",
+  "model": null,
+  "prompt_used": null,
+  "credits": null,
+  "note": "琴键反光更清晰",
+  "starred": true,
+  "archived": false,
+  "created_at": "2026-12-09T15:16:14+00:00",
+  "input_size": [
+    960,
+    540
+  ],
+  "size": [
+    960,
+    540
+  ],
+  "upscaled": false,
+  "aspect_padded": false,
+  "aspect_deviation": 0.0
+}

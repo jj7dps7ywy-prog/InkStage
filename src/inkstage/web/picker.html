@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inkstage 墨台</title><link rel="icon" href="data:,">
+<style>
+/*surface.css*/
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;padding:clamp(16px,4vw,32px);gap:17px;font:14px/1.5 system-ui,"Microsoft YaHei UI",sans-serif;background:radial-gradient(ellipse at top left,#599afb25,transparent 70%),var(--is-sky);color:var(--is-ink)}
+h1,p{margin:0}h1{font-size:24px;line-height:1.32}p,small{font-size:13px;color:var(--is-note);overflow-wrap:anywhere}
+header,footer,.row{display:flex;align-items:center;gap:9px;flex-wrap:wrap}header,footer{justify-content:space-between}
+main{display:flex;flex-direction:column;gap:12px;min-height:0;flex:1;overflow:auto}
+button,input,select{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--is-edge);background:var(--is-panel);border-radius:14px;padding:9px 15px}
+button{font-weight:550}
+input{min-width:0;flex:1;cursor:text;border-radius:10px}
+select{font-size:13px;padding:5px 10px}option{background:var(--is-field)}
+button:hover{background:var(--is-selected)}button:disabled{opacity:.55;cursor:default}
+button.primary{background:var(--is-solid);color:white;border-color:transparent}button.primary:hover{filter:brightness(.93)}
+:focus-visible{outline:2px solid var(--is-blue);outline-offset:-2px}
+.entries,.pair{border:1px solid var(--is-edge);border-radius:17px;background:var(--is-panel);backdrop-filter:blur(26px);box-shadow:inset 0 1px var(--is-glint),0 8px 32px #1a3d6708;overflow:auto;min-height:74px}
+.entry{width:100%;display:flex;text-align:left;align-items:center;gap:13px;border:0;border-radius:0;padding:14px 16px;background:none}
+.entry+.entry,.pair>div+div{border-top:1px solid var(--is-edge)}
+.entry>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.entry small{display:block;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;unicode-bidi:plaintext}
+.entry svg{color:var(--is-blue);flex-shrink:0}
+.entry b{color:var(--is-note);font-size:17px}
+.pins button{font-size:13px;border:0;color:var(--is-blue);padding:5px 10px;background:var(--is-selected)}
+#msg{color:var(--is-note);word-break:break-word}#msg:empty{display:none}
+.pair{flex-shrink:0}.pair>div{padding:12px 15px;display:flex;align-items:center;gap:14px;overflow-wrap:anywhere}.pair small{min-width:72px}
+body.transfer{gap:13px}body.transfer h1{font-size:21px}body.transfer button{font-size:13px}
+@media(prefers-reduced-motion:no-preference){main>*{animation:inkSurfaceIn .2s ease-out}button{transition:background-color .16s,transform .16s}button:enabled:active{transform:scale(.975)}}
+</style></head>
+<body>
+<header><div class="ink-brand"><span class="ink-sign">墨</span>Inkstage</div><select aria-label="外观"><option value="ios">清透玻璃</option><option value="ios-dark">液态暗室</option><option value="studio">经典画室</option></select></header>
+<main></main><small id="msg" role="alert"></small><footer></footer>
+<script>
+/*surface.js*/
+const initial=/*initial*/;
+const main=document.querySelector("main"),foot=document.querySelector("footer"),msg=document.querySelector("#msg"),theme=document.querySelector("select");
+theme.value=inkTheme();theme.onchange=()=>inkTheme(theme.value,true);
+const esc=x=>String(x).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+let busy=false, current="";
+async function send(action,path,title){
+ if(busy)return;
+ busy=true;msg.textContent="";
+ try{
+   const r=await fetch("/dialog",{method:"POST",headers:{"Content-Type":"application/json","X-Inkstage-Client":"inkstage"},body:JSON.stringify({action,path,title})});
+   if(r.status===205)return;
+   const info=await r.json();
+   if(!r.ok)throw Error(info.error);
+   folder(info);
+ }catch(e){msg.textContent=e.message}
+ finally{busy=false}
+}
+function button(action,label,primary=false){return '<button type="button" data-do="'+action+'" class="'+(primary?'primary':'')+'">'+label+'</button>'}
+function entry(title,path,book,recent=false){
+ const shape=book?'<rect x="5" y="3" width="15" height="18" rx="3"/><path d="M9 3v18m3-12h5m-5 4h4"/>':'<path d="M2 7V5a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7h20"/>';
+ return '<button class="entry" data-do="'+(recent?'open':'list')+'" data-path="'+esc(path)+'"><svg width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.6" fill="none">'+shape+'</svg><span>'+esc(title)+(recent?'<small>'+esc(path)+'</small>':'')+'</span>'+(book&&!recent?'<small>作品</small>':'')+'<b>›</b></button>';
+}
+function recent(){
+ msg.textContent="";
+ main.innerHTML='<h1>选择工作内容</h1><p>每个作品同时只允许一个会话编辑。选择作品后进入工作台。</p>'+
+  (initial.recent.length?'<div class="entries">'+initial.recent.map(r=>entry(r.title,r.path,true,true)).join("")+'</div>':'<p>还没有打开过作品。选择现有项目文件夹，或在空目录中新建。</p>');
+ foot.innerHTML=button("cancel","取消")+button("browse","选择其他目录或新建",true);
+}
+function folder(info){
+ current=info.path;
+ main.innerHTML='<h1>选择项目文件夹</h1><div class="row pins">'+initial.pins.map(([name,path])=>'<button data-do="list" data-path="'+esc(path)+'">'+esc(name)+'</button>').join("")+'</div>'+
+ '<form class="row"><button type="button" data-do="list" data-path="'+esc(info.parent)+'" aria-label="上一级">↑</button><input aria-label="文件夹路径" value="'+esc(info.path)+'"><button>前往</button></form>'+
+ (info.book?'<p>已找到 Inkstage 作品，点击「打开此作品」继续。</p>':info.empty?'<p>文件夹为空，可以新建作品。</p><div class="row"><input id="new-title" aria-label="作品名称" placeholder="作品名称，留空沿用目录名"></div>':'<p>选择包含 vn-project.json 的目录，或选择一个空目录。</p>')+
+ (info.folders.length?'<div class="entries">'+info.folders.map(f=>entry(f.name,f.path,f.book)).join("")+'</div>':'');
+ main.querySelector("form").onsubmit=e=>{e.preventDefault();send("list",e.target.querySelector("input").value.trim())};
+ foot.innerHTML=button("recent","返回最近作品")+(info.book?button("open","打开此作品",true):info.empty?button("create","新建作品",true):button("cancel","取消"));
+}
+document.addEventListener("click",e=>{
+ const b=e.target.closest("[data-do]");if(!b||busy)return;
+ const a=b.dataset.do;
+ if(a==="recent")return recent();
+ if(a==="browse")return send("list",initial.pins[0][1]);
+ send(a,b.dataset.path||current,document.querySelector("#new-title")?.value);
+});
+window.addEventListener("keydown",e=>{if(e.key==="Escape")send("cancel")});
+if(initial.mode==="transfer"){
+ document.body.className="transfer";
+ main.innerHTML='<h1>谁继续编辑「'+esc(initial.title)+'」？</h1><div class="pair"><div><small>当前占用</small><strong>'+esc(initial.current)+'</strong><small>'+esc(initial.since)+'</small></div><div><small>申请接管</small><strong>'+esc(initial.incoming)+'</strong></div></div><p>接管后原窗口会停止编辑，尚未保存的内容可能丢失。</p>';
+ foot.innerHTML=button("cancel","保留原会话",true)+button("accept","交给新会话");
+ foot.querySelector("button").focus();
+}else{
+ recent();
+ if(initial.browse||!initial.recent.length)send("list",initial.pins[0][1]);
+}
+</script></body></html>
