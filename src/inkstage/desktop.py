@@ -101,6 +101,8 @@ class RehearsalRequest(DesktopRequest):
 
 def serve_rehearsal(root, plan, incoming, outgoing):
     from .rehearsal import media_allowlist
+    # Match the canonical project root used to construct the plan.
+    root = Path(root).resolve()
     session = SimpleNamespace(workspace=SimpleNamespace(root=root), plan=plan,
                               allowed=set(media_allowlist(plan)))
 
