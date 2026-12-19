@@ -69,11 +69,14 @@ def copy_drop(ws, staged, meta):
         original = stem + (src.suffix if ext == src.suffix.lower() else ext)
         candidate = directory / original
         number = 1
+        staged_size, staged_digest = staged.stat().st_size, None
         while candidate.exists() or candidate.is_symlink():
             if candidate.resolve() != candidate or not candidate.is_file():
                 raise ValueError("同名位置不可用，请更换文件名。")
-            if candidate.stat().st_size == staged.stat().st_size and hash_file(candidate) == hash_file(staged):
-                return {"name": candidate.name, "copied": False}
+            if candidate.stat().st_size == staged_size:
+                staged_digest = staged_digest or hash_file(staged)
+                if hash_file(candidate) == staged_digest:
+                    return {"name": candidate.name, "copied": False}
             if target == "manuscript":
                 raise WorkspaceConflict("同名原稿内容不同，未覆盖。请给新稿换一个文件名。")
             number += 1

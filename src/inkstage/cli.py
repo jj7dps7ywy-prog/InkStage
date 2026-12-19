@@ -90,6 +90,7 @@ def build_parser() -> argparse.ArgumentParser:
     inputs.add_argument("--text", help="直接提供故事或剧本正文")
     inputs.add_argument("--file", type=Path, help="从指定的本地 UTF-8 文本文件读取，- 表示标准输入")
     p_prepare.add_argument("--apply", action="store_true", help="保存新分镜与资产，显式绑定的空项目会自动初始化")
+    p_prepare.add_argument("--asset-mode", choices=("author", "agent"), help="作者自备人设及物品，或 Agent 补全外形提示词")
     p_prepare.add_argument("--pack", action="store_true", help="同时生成或更新待渲染交接包 production-ready")
     p_prepare.add_argument("--expected-revision", help="可选，要求项目版本与预览一致")
 
@@ -276,6 +277,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     # Desktop runs without a browser listener. The optional HTTP transport is explicit.
     sub.add_parser("desktop", parents=[common], help="在 Windows 独立窗口中离线编辑，不监听网络端口")
+    rehearsal = sub.add_parser("rehearse", parents=[common], help="只读排演一章，不创建工程目录或会话")
+    rehearsal.add_argument("--chapter", help="章节 ID，默认第一章")
+    rehearsal.add_argument("--screen", help="开始幕的 ID")
+    rehearsal.add_argument("--selection", type=Path, help="校验并试读指定的选图清单")
     p_srv = sub.add_parser("serve", parents=[common], help="启动本地可视化创作工作台服务")
     p_srv.add_argument("--host", default="127.0.0.1")
     p_srv.add_argument("--port", type=int, default=8765)
@@ -315,6 +320,23 @@ def run_cli(argv: list[str] | None = None) -> int:
         )
         return 0
 
+    if args.command == "rehearse":
+        from .ownership import verify
+        from .rehearsal import build_rehearsal
+        if not project_arg:
+            raise ValueError("请用 --project 明确选择要排演的作品")
+        root = project_arg.expanduser().resolve()
+        verify(root)
+        selection = read_json(args.selection) if args.selection is not None else None
+        plan = build_rehearsal(root, args.chapter, args.screen, selection)
+        verify(root)
+        if as_json:
+            _emit(plan, True)
+        else:
+            from .desktop import run_rehearsal
+            run_rehearsal(root, plan)
+        return 0
+
     if args.command == "mcp":
         serve_stdio(project_arg, panel=args.sidebar)
         return 0
@@ -332,7 +354,7 @@ def run_cli(argv: list[str] | None = None) -> int:
         text = args.text
         if args.file:
             text = sys.stdin.read() if str(args.file) == "-" else args.file.read_text(encoding="utf-8-sig")
-        result = prepare_project(root, source=args.source, text=text, apply=args.apply, pack=args.pack,
+        result = prepare_project(root, asset_mode=args.asset_mode, source=args.source, text=text, apply=args.apply, pack=args.pack,
                                  expected_revision=args.expected_revision)
         lines = [f"{len(result['chapters'])} 章 · 新编 {result['new_chapters']} 章 · 新建资产 {result['new_assets']} 项"]
         for key, label in (("render", "待渲染"), ("decisions", "待决定"), ("waiting", "等参考图")):
@@ -526,7 +548,7 @@ def _workspace_command(ws, args, as_json):
             _emit(rec, as_json, [f"资产 {args.asset_id} 当前采用：{rec['selected_candidate_id'] or '无'}"])
         elif act == "prompt":
             res = PromptComposer(ws).compose_for_asset(args.asset_id)
-            _emit(res, as_json, [res["agent_brief"]])
+            _emit(res, as_json, [res["agent_brief"] or "作者自备，请按资产编号交图。"])
         elif act == "comfyui":
             graph = asset_api_graph(ws, args.asset_id, checkpoint=args.checkpoint,
                                     input_image=args.input_image, seed=args.seed)

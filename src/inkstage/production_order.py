@@ -27,8 +27,9 @@ def production_order(chapters, by_id):
         visiting.remove(aid)
         ordered[aid] = None
 
-    targets = {s["id"] for c in chapters for s in c["screens"]} | {c["id"] for c in chapters}
     for chapter in chapters:
+        # Match both the player and the exporter. Screen IDs are chapter-local.
+        targets = {s["id"] for s in chapter["screens"]}
         for s in chapter["screens"]:
             origin = dict(chapter_id=chapter["id"], screen_id=s["id"])
             for aid in (s["asset_id"], *s["overlay_ids"], s["speaker_portrait_id"]):

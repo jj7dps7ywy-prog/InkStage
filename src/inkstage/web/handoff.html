@@ -16,7 +16,8 @@
     <select id="appearance" aria-label="交接包外观" title="与墨台工作台共享外观">
       <option value="ios">清透玻璃</option><option value="ios-dark">液态暗室</option><option value="studio">经典画室</option>
     </select>
-    <button id="folders">文件位置</button>
+    <button id="folders" title="打开当前作品的收件箱">打开收件箱</button>
+    <button id="paths-menu">更多位置</button>
     <select id="channel" aria-label="提示词格式">
       <option value="conversational">Flow / Gemini</option><option value="node">节点参数</option>
     </select>
@@ -25,7 +26,7 @@
 <div class="workspace">
   <aside>
     <div class="filters">
-      <div class="row"><input id="query" type="search" aria-label="查找镜头" placeholder="查找镜头、编号"><select id="group" aria-label="按类型筛选"></select></div>
+      <div class="row"><input id="query" type="search" aria-label="查找镜头、编号、人物或首幕" title="按 / 搜索，多个关键词用空格分隔" placeholder="搜编号、人物、首幕"><select id="group" aria-label="按类型筛选"></select></div>
       <div class="row"><button id="ready" aria-pressed="false">可做衍生</button><span id="hits" class="meta" role="status"></span></div>
     </div>
     <nav id="shots" aria-label="交接镜头"></nav>

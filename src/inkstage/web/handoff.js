@@ -17,7 +17,13 @@ const isEdit = item => item.input_mode === "parent_diff";
 const isWaiting = item => item.input_mode === "waiting_parent";
 const labels = { scene: "母图", diff: "衍生图", portrait: "对白半身像", character: "人物", prop: "道具" };
 const drafts = new Map();
-let current = find(location.hash.slice(1)) || items[0];
+// Scope reading position to this receipt. Never persist prompt edits or paths.
+const positionKey = DATA.intake_sha256 && "inkstage-handoff:" + DATA.intake_sha256;
+let lastId;
+try { if (positionKey) lastId = localStorage.getItem(positionKey); } catch {}
+let current = find(location.hash.slice(1)) || find(lastId) || items[0];
+const keywords = new Map(items.map(i => [i, [i.title,i.asset_id,i.parent_id,
+  i.first_use?.screen_id,i.first_use?.chapter_id,...i.references.flatMap(r=>[r.label,r.asset_id])].join(" ").toLowerCase()]));
 let shown = items;
 let readyOnly = false;
 let standalone = false;
@@ -82,17 +88,17 @@ function drawDirection() {
 function thumb(item) {
   const ref = item.references.find(r => r.role === "blocking_whitebox") || item.references[0];
   return ref ? `<img alt="" src="${esc(ref.local_path)}" loading="lazy" decoding="async">` :
-    isWaiting(item) ? "待母图" : "文本";
+    isWaiting(item) ? "待母图" : item.input_mode === "author" ? "自备" : "文本";
 }
 function shortTitle(item) {
   return item.title.replace(/^(.+?｜)?(?:CG\d+\s*(?:微调)?\s*·\s*)?/, "") || item.title;
 }
 function drawList() {
-  const term = $("query").value.trim().toLowerCase();
+  const terms = $("query").value.trim().toLowerCase().split(/\s+/);
   const section = $("group").value;
   shown = items.filter(item => (!readyOnly || isEdit(item)) &&
     (!section || item.section === section) &&
-    [item.title, item.asset_id, item.parent_id].join(" ").toLowerCase().includes(term));
+    terms.every(term => keywords.get(item).includes(term)));
   $("hits").textContent = shown.length + " / " + items.length + " 项";
   if (!shown.includes(current)) { current = shown[0]; refIndex = 0; }
   $("shots").innerHTML = shown.map(item => `<button data-id="${esc(item.asset_id)}" title="${esc(item.title)}"
@@ -101,6 +107,11 @@ function drawList() {
       ${item.section === "diff" ? `<small class="${isWaiting(item) ? "warn" : "status"}">${isWaiting(item) ? "待母图" : item.trial_parent ? "可试作" : "可衍生"}</small>` : ""}</span></button>`).join("");
   $("ready").setAttribute("aria-pressed", String(readyOnly));
   drawTask();
+  if (current) remember();
+}
+function remember() {
+  try { history.replaceState(null, "", "#" + current.asset_id); } catch {}
+  try { if (positionKey) localStorage.setItem(positionKey,current.asset_id); } catch {}
 }
 function select(item, reset = false) {
   if (!item) return;
@@ -138,7 +149,7 @@ function select(item, reset = false) {
   active?.scrollIntoView({block:"nearest",inline:"nearest"});
   document.querySelector("main").scrollTop = 0;
   if (matchMedia("(max-width:740px)").matches) window.scrollTo(0,0);
-  try { history.replaceState(null, "", "#" + item.asset_id); } catch {}
+  remember();
 }
 function drawReference() {
   const ref = current.references[refIndex];
@@ -149,11 +160,27 @@ function drawReference() {
     <div class="step"><span class="ref-caption">${esc(ref.label)}</span>
     <a class="download" id="save-ref" href="${esc(ref.local_path)}" target="_blank" rel="noopener"
       ${local ? "" : `download="${esc(ref.download_name)}"`}>${local?"打开":"下载"}${refType(ref)}</a></div>
+    ${current.references.length>1 ? '<div class="step ref-nav"><button id="ref-prev" aria-label="上一张参考图" title="上一张参考图 · [">‹</button><span class="meta">参考图 '+(refIndex+1)+' / '+current.references.length+'</span><button id="ref-next" aria-label="下一张参考图" title="下一张参考图 · ]">›</button></div>' : ""}
     <p class="guide">${refHelp(ref)}${local ? " 可拖入生图窗口，或打开原图另存。" : ""}</p>`;
+  if ($("ref-prev")) {
+    $("ref-prev").onclick = () => changeReference(-1);
+    $("ref-next").onclick = () => changeReference(1);
+  }
   document.querySelectorAll("[data-ref]").forEach(b => b.setAttribute("aria-pressed", String(Number(b.dataset.ref) === refIndex)));
+}
+function changeReference(delta) {
+  if (!current || !$("source") || current.references.length<2) return;
+  refIndex = (refIndex+delta+current.references.length)%current.references.length;
+  drawReference();
 }
 function drawPrompt() {
   const item = current;
+  if (item.input_mode === "author") {
+    $("instructions").textContent = item.kind === "character" ?
+      "请提供一张正面、侧面、背面的全身设定图。动作和状态放在分镜里，不必另画。" :
+      "请提供物品参考图。";
+    return;
+  }
   const wait = isWaiting(item);
   const edit = isEdit(item) || wait;
   const node = $("channel").value === "node";
@@ -239,6 +266,7 @@ function bindReturns(item) {
   input.onchange = () => { receive([...input.files]); input.value=""; };
 }
 function emptyFrame(item, wait) {
+  if (item.input_mode === "author") return '<div class="preview blank-frame"><strong>等待作者提供参考图</strong></div>';
   const size = item.canvas || DATA.canvas;
   const caption = wait ? (item.kind === "portrait" ? "等待人设" : "等待母图") : "文字起稿";
   return `<div class="preview blank-frame" style="aspect-ratio:${size[0]} / ${size[1]}">
@@ -251,7 +279,7 @@ function emptyFrame(item, wait) {
       "这一张无需参考图，直接用本镜提示词起稿。"}</p>`;
 }
 function drawTask() {
-  $("direction").hidden = !!current && (isEdit(current) || isWaiting(current));
+  $("direction").hidden = !!current && (isEdit(current) || isWaiting(current) || current.input_mode === "author");
   if (!current) {
     $("task").innerHTML = '<div class="empty">没有匹配的镜头。<button id="clear">重置筛选</button></div>';
     $("clear").onclick = () => select(items[0],true);
@@ -294,7 +322,7 @@ function drawTask() {
             <button type="button">选择本镜回图</button><input type="file" accept="image/*" multiple hidden>
             <span>或拖入本镜图片。自动按编号复制到收件箱，保留原件。</span>
             <div role="status" aria-live="polite"></div></div>` :
-            '<p class="guide">拖放回图请从工作台「导出与试玩」打开交接页。也可点「文件位置」查看收件箱。</p>'}
+            '<p class="guide">拖放回图请从工作台「导出与试玩」打开交接页。也可点「打开收件箱」在浏览器查看项目目录。</p>'}
           ${item.trial_parent ? '<p class="warn guide">这张母图还在试作。回图先收为候选，确认母图版本后再定稿。</p>' : ""}
         </div>
       </section>
@@ -321,22 +349,51 @@ $("group").innerHTML = '<option value="">全部</option>'+Object.entries(labels)
   .map(([key, label])=>`<option value="${key}">${label}</option>`).join("");
 $("group").onchange = () => { readyOnly=false;drawList(); };
 $("query").oninput = drawList;
+$("query").onkeydown = e => {
+  if (e.isComposing) return;
+  if (e.key === "Enter" && current) { e.preventDefault(); $("query").blur(); select(current); }
+  if (e.key === "Escape") {
+    e.preventDefault();
+    $("query").value = "";
+    drawList();
+    $("query").blur();
+  }
+};
 const readyCount = items.filter(isEdit).length;
 $("ready").textContent = "可做衍生 "+readyCount;
 $("ready").hidden = !items.some(i=>i.kind==="diff");
 $("ready").disabled = !readyCount;
 $("ready").onclick = () => { readyOnly=!readyOnly; $("group").value=""; $("query").value=""; drawList(); };
 $("shots").onclick = e => { const b=e.target.closest("button[data-id]");if(b)select(find(b.dataset.id)); };
-$("folders").onclick = () => {
-  const rows = [["收件箱",DATA.inbox],["白模合集",DATA.whitebox_dir]].filter(([,p])=>p);
-  $("paths").innerHTML = rows.map(([name,path],i) => `<p>${name}<br><code>${esc(path)}</code></p><button data-path="${i}">复制路径</button>`).join("")+
+function openFolder(target) {
+  if (!localWorkbench) {
+    const relative = {inbox:"../../inbox/",batch:"./",whitebox:"./whitebox_all/"}[target];
+    if (location.protocol === "file:") window.open(relative,"_blank","noopener");
+    else $("paths-menu").click();
+    return;
+  }
+  fetch("/api/open-folder?include_state=0", {
+    method:"POST",headers:{"Content-Type":"application/json","X-Inkstage-Client":"inkstage"},
+    body:JSON.stringify(target==="inbox"?{target}:{target,batch:DATA.batch_id})
+  }).then(r=>r.json()).then(data=>{
+    if (!data.opened) throw Error(data.error||"无法打开目录");
+  }).catch(e=>{notice(e.message); if (!$("info").open) $("paths-menu").click();});
+}
+$("folders").onclick = () => openFolder("inbox");
+$("paths-menu").onclick = () => {
+  const rows = [["收件箱",DATA.inbox,"inbox"],["本交接包",DATA.batch_dir,"batch"],
+    ["白模合集",DATA.whitebox_dir,"whitebox"]].filter(([,p])=>p);
+  $("paths").innerHTML = rows.map(([name,path],i) => `<p>${name}<br><code>${esc(path)}</code></p><button data-open="${rows[i][2]}">打开目录</button> <button data-path="${i}">复制路径</button>`).join("")+
     '<p>离线查看请保留整个批次目录。<a href="intake.json" target="_blank" rel="noopener">打开收件单</a></p>';
-  $("paths").querySelectorAll("button").forEach(b=>b.onclick=()=>copy(rows[Number(b.dataset.path)][1],"路径"));
+  $("paths").querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openFolder(b.dataset.open));
+  $("paths").querySelectorAll("[data-path]").forEach(b=>b.onclick=()=>copy(rows[Number(b.dataset.path)][1],"路径"));
   $("info").showModal();
 };
 document.addEventListener("keydown", e=>{
   if (document.querySelector("dialog[open]") || e.isComposing || e.altKey || e.metaKey || e.ctrlKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
-  if (e.key === "/") {e.preventDefault();$("query").focus();}
+  if (e.key === "/") {e.preventDefault();$("query").select();}
+  if (e.key === "[") changeReference(-1);
+  if (e.key === "]") changeReference(1);
   if (e.key === "ArrowLeft") $("prev")?.click();
   if (e.key === "ArrowRight") $("next")?.click();
 });
@@ -344,4 +401,4 @@ window.inkstageDirty=()=>drafts.size>0;
 window.addEventListener("beforeunload", e=>{if(window.inkstageDirty()){e.preventDefault();e.returnValue=true;}});
 drawDirection();
 drawList();
-if (location.hash) select(current);
+if (current && (lastId || current !== items[0])) select(current);

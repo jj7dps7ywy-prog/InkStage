@@ -64,6 +64,7 @@ class WorkbenchSession:
         self._catalog = None
         self._catalog_revision = None
         self._catalog_until = 0.0
+        self.intake_previews = {}
 
     def workbench_state(self) -> dict[str, Any]:
         # Limit cache age for media repaired outside manifest-based operations.
@@ -337,6 +338,9 @@ class InkstageRequestHandler(BaseHTTPRequestHandler):
             name = unquote(route[len("/api/manuscripts/"):])
             try:
                 content = self.ws.read_manuscript(name)
+            except (UnicodeError, PermissionError):
+                self._send_json(422, {"ok": False, "error": "原稿无法读取，请检查权限和 UTF-8 编码。"})
+                return
             except FileNotFoundError as err:
                 self._send_json(404, {"ok": False, "error": str(err)})
                 return
@@ -366,6 +370,19 @@ class InkstageRequestHandler(BaseHTTPRequestHandler):
         ctype = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
 
         try:
+            # The body can contain a local selection manifest. It is never a file
+            # path or an edit request. Do not initialize a Workspace or take a
+            # write lock just to inspect an existing chapter.
+            if route == "/api/rehearsal":
+                from .ownership import verify
+                from .rehearsal import build_rehearsal
+                root = self.server.workspace.root
+                verify(root)
+                args = self._read_json_body()
+                plan = build_rehearsal(root, args.get("chapter"), args.get("screen"), args.get("selection"))
+                verify(root)
+                self._send_json(200, {"ok": True, "plan": plan})
+                return
             with project_lock(self.server.workspace.root):
                 result = self._dispatch_post(route, ctype)
         except WorkspaceConflict as err:
@@ -396,6 +413,13 @@ class InkstageRequestHandler(BaseHTTPRequestHandler):
             patch = self._read_json_body()
             return {"project": self.ws.update_config(patch, expected=patch.pop("expected_fields", None))}
 
+        if route == "/api/open-folder":
+            from .folders import open_folder
+            body = self._read_json_body()
+            if set(body) - {"target", "batch"}:
+                raise ValueError("不接受外部路径。")
+            open_folder(self.ws, body["target"], body.get("batch"))
+            return {"opened": True}
         if route == "/api/drop":
             if ctype != "application/octet-stream":
                 raise ValueError("请拖入本地文件。")
@@ -406,7 +430,7 @@ class InkstageRequestHandler(BaseHTTPRequestHandler):
                 safe_rmtree(scratch)
         if route == "/api/prepare":
             body = self._read_json_body()
-            if set(body) - {"source", "text", "apply", "pack", "expected_revision"}:
+            if set(body) - {"source", "text", "apply", "pack", "expected_revision", "asset_mode"}:
                 raise ValueError("自动编排只接受当前项目的原稿和制作选项。")
             return {"production": prepare(self.ws, **body)}
         if route == "/api/manuscripts":
@@ -665,7 +689,8 @@ class InkstageRequestHandler(BaseHTTPRequestHandler):
             if not manifest_file.is_file():
                 raise FileNotFoundError(f"找不到收件清单：{rel}")
             expected = body.get("expected_revision")
-            options = {"apply": body.get("apply", False), "candidates_only": body.get("candidates_only", False)}
+            options = {"apply": body.get("apply", False), "candidates_only": body.get("candidates_only", False),
+                       "expected_matches": body.get("expected_matches"), "preview_cache": self.server.intake_previews}
             if expected is None:
                 return {"report": receive_numbered(self.ws, manifest_file, **options)}
             # A different version can now occupy the same intake path.

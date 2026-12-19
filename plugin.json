@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "inkstage",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "在本地编排视觉小说，管理候选图、分镜与交接包。",
   "extensions": {
     "com.openai": {

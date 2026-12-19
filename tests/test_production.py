@@ -26,13 +26,13 @@ class ProductionTest(unittest.TestCase):
 
     def test_isolated_first_run_and_resume(self):
         story = "# 海岛\n场景：码头\n渔船离岸。\n【舟舟】等等。\n差分：嘴角微微上扬。\n# 城市\n舟舟：我到了。"
-        preview = prepare_project(self.root, text=story)
+        preview = prepare_project(self.root, asset_mode="agent", text=story)
         self.assertFalse(self.root.exists())
         self.assertEqual(preview["new_chapters"], 2)
         self.assertEqual(preview["new_assets"], 5)
         self.assertEqual([r["title"] for r in preview["render"]], ["舟舟"])
         self.assertEqual(len(preview["waiting"]), 4)
-        result = prepare_project(self.root, text=story, apply=True, pack=True, expected_revision=preview["revision"])
+        result = prepare_project(self.root, asset_mode="agent", text=story, apply=True, pack=True, expected_revision=preview["revision"])
         self.assertEqual(result["outline"], preview["outline"])
         page = Path(result["handoff"]["page_path"])
         self.assertIn("舟舟", page.read_text(encoding="utf-8"))
@@ -62,7 +62,7 @@ class ProductionTest(unittest.TestCase):
         (folder / "10.md").write_text("# 后\n天气很好。", encoding="utf-8")
         early = folder / "2.txt"
         early.write_text("第一章 出发\n阿夏说：“快走。”\n“好。”", encoding="utf-8-sig")
-        prep = prepare_project(self.root, apply=True)
+        prep = prepare_project(self.root, asset_mode="agent", apply=True)
         self.assertEqual([r["title"] for r in prep["chapters"]], ["第一章 出发", "后"])
         self.assertEqual(prep["outline"][0]["speaker"], "阿夏")
         self.assertEqual(prep["decisions"][0]["type"], "speaker")
@@ -83,7 +83,7 @@ class ProductionTest(unittest.TestCase):
     def test_tagged_branches_and_order(self):
         text = ("# Signal\n## s010 | asset: z-last | kind: cg | bgm: audio/a.wav\n"
                 "Start\n- [Go -> s012]\n## s012 | asset: a-first | kind: diff\n> Color\nEnd")
-        result = prepare_project(self.root, text=text, apply=True)
+        result = prepare_project(self.root, asset_mode="agent", text=text, apply=True)
         self.assertEqual(result["waiting"][0]["requires"], ["z-last"])
         ws = Workspace(self.root)
         scene = StoryboardManager(ws).list_chapters()[0]["screens"][0]
@@ -99,12 +99,12 @@ class ProductionTest(unittest.TestCase):
         self.assertIn("inkstage_prepare", init["result"]["instructions"])
         self.assertEqual(mcp.call_tool("inkstage_prepare", {})["status"], "needs_story")
         self.assertFalse(self.root.exists())
-        result = mcp.call_tool("inkstage_prepare", {"text": "EXT. BEACH\nLia: Hello!", "apply": True})
+        result = mcp.call_tool("inkstage_prepare", {"asset_mode":"agent", "text": "EXT. BEACH\nLia: Hello!", "apply": True})
         self.assertEqual(result["render"][0]["title"], "Lia")
         second = self.root.parent / "other"
         buf = io.StringIO()
         with redirect_stdout(buf):
-            run_cli(["-p", str(second), "prepare", "--text", "天空出现一座城。", "--apply", "--json"])
+            run_cli(["-p", str(second), "prepare", "--asset-mode", "agent", "--text", "天空出现一座城。", "--apply", "--json"])
         self.assertNotIn("Lia", buf.getvalue())
         self.assertEqual(json.loads(buf.getvalue())["render"][0]["kind"], "cg")
         with self.assertRaises(ValueError):
@@ -115,7 +115,7 @@ class ProductionTest(unittest.TestCase):
     def test_resume_surfaces_unreceived_auto_batch_in_bound_project(self):
         mcp = MCPDispatcher(self.root)
         with patch.dict("os.environ", {"INKSTAGE_PROJECT": str(self.root.parent / "different")}):
-            plan = mcp.call_tool("inkstage_prepare", {"text": "小院起风。", "apply": True, "pack": True})
+            plan = mcp.call_tool("inkstage_prepare", {"asset_mode":"agent", "text": "小院起风。", "apply": True, "pack": True})
             self.assertTrue((self.root / "vn-project.json").exists())
             asset_id = plan["render"][0]["asset_id"]
             write_stage_png(self.root / "inbox" / f"{asset_id}.png", 160, 90)
@@ -130,13 +130,13 @@ class ProductionTest(unittest.TestCase):
     def test_new_write_rolls_back(self):
         ws = Workspace.init(self.root)
         with patch.object(ws, "update_config", side_effect=OSError("interrupted")), self.assertRaises(OSError):
-            prepare(ws, text="海风起了。", apply=True)
+            prepare(ws, asset_mode="agent", text="海风起了。", apply=True)
         for folder in ("scenes", "assets", "manuscript"):
             self.assertFalse(list(ws.path(folder).iterdir()))
 
     def test_story_context_inline_speech_and_long_prose(self):
         text = "清晨，阿蕊戴着灰色围巾。阿蕊低声说：“走吧。”她先出了门。次日，起了大风。" + "树枝摇曳。" * 152
-        result = prepare_project(self.root, text=text, apply=True)
+        result = prepare_project(self.root, asset_mode="agent", text=text, apply=True)
         chapter = StoryboardManager(Workspace(self.root)).list_chapters()[0]
         self.assertEqual(chapter["screens"][1]["speaker"], "阿蕊")
         self.assertEqual(chapter["screens"][2]["text"], "她先出了门。")
@@ -150,8 +150,8 @@ class ProductionTest(unittest.TestCase):
         sm = StoryboardManager(ws)
         sm.upsert_chapter({"id": "original", "screens": [{"text": "keep me"}]})
         ws.write_manuscript("fresh.md", "# 新篇\n猫跑开了。")
-        self.assertEqual(prepare(ws, apply=True)["decisions"][0]["type"], "unlinked")
-        self.assertEqual(prepare(ws, source="fresh.md", apply=True)["new_chapters"], 1)
+        self.assertEqual(prepare(ws, asset_mode="agent", apply=True)["decisions"][0]["type"], "unlinked")
+        self.assertEqual(prepare(ws, asset_mode="agent", source="fresh.md", apply=True)["new_chapters"], 1)
         self.assertEqual(sm.list_chapters()[0]["screens"][0]["text"], "keep me")
         old = ws.compute_revision()
         broken = prepare(ws, text="丢失的序言\n## s001 | asset: abc\n正文", apply=True)

@@ -10,13 +10,13 @@ from typing import Any
 
 from . import DEVELOPMENT_VERSION
 from .assets import AssetManager
-from .fs import hash_file, now_iso, write_json
+from .fs import hash_file, now_iso, read_json, write_json
 from .handoff_store import handoff_path, publish_handoff
 from .production_order import production_order
 from .prompts import PromptComposer
 from .schema import ASSET_KIND_LABELS, valid_slug
 from .storyboard import StoryboardManager
-from .workspace import Workspace
+from .workspace import Workspace, WorkspaceConflict
 
 WEB = Path(__file__).with_name("web")
 
@@ -127,6 +127,9 @@ def export_render_handoff(
     target_dir = handoff_path(workspace, name)
 
     with publish_handoff(workspace, target_dir, replace=replace, expected=expected_revision) as draft:
+        # The automatic batch must retain its production key across all writers.
+        if replace and not production_key and read_json(target_dir / "manifest.json").get("production_key"):
+            raise WorkspaceConflict("此包由自动编排维护。请在自动编排里更新，或给手工交接包另取名称。")
         # Keep each reference inside the portable bundle only once. A download
         # still uses the shot-specific name, even when its URL is shared.
         source_hashes: dict[Path, str] = {}
@@ -189,7 +192,9 @@ def export_render_handoff(
                     previous_sha = sel_cand.get("original_sha256")
 
             input_mode, input_hint = _input_hint(asset, composed.get("references", []))
-            if aid in waiting:
+            if composed.get("author_supplied"):
+                input_mode, input_hint = "author", "作者自备 · 按编号交图"
+            elif aid in waiting:
                 input_mode, input_hint = "waiting_parent", f"等待 {waiting[aid]}"
             elif composed["trial_parent"]:
                 input_hint = "候选母图试作"
@@ -265,6 +270,7 @@ def export_render_handoff(
             "canvas": [workspace.width, workspace.height],
             "default_channel": "node" if channel == "node" else "conversational",
             "global_directive": global_directive,
+            "batch_dir": str(target_dir),
             "whitebox_dir": str(target_dir / "whitebox_all") if wb_count > 0 else "",
             "whitebox_count": wb_count,
             "items": html_items,

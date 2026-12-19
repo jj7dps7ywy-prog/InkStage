@@ -4,6 +4,7 @@ import { syncSegmentedLiquidPills } from "/web/liquid_motion.js";
  * 右侧多功能抽屉（收件箱 / 原文 / 外观与设置 / 表单）
  * ========================================================= */
 import { mountFileDrop } from "/web/file_drop.js";
+import { mountIntake } from "/web/intake.js";
 import { productionDrawer } from "/web/production.js";
 import { clipEditor } from "/web/clip_editor.js";
 
@@ -50,6 +51,10 @@ export function createDrawers(ui) {
   const formValues = form => JSON.stringify([...new FormData(form)]);
   function hasDrawerDraft() {
     const form = $("drawer-body").querySelector("form");
+    if (form?.id === "story-input") {
+      return !!form.elements.story.value.trim() || (!!store.state.chapters.length &&
+        form.elements.asset_mode.value !== (store.state.project.asset_mode || ""));
+    }
     return !!form && initialFields.has(form) && formValues(form) !== initialFields.get(form);
   }
 
@@ -68,7 +73,29 @@ export function createDrawers(ui) {
       mountFileDrop(ui, $("drawer-body"), story ? "manuscript" : "inbox", names => {
         if (kind === "handoff-builder" || hasDrawerDraft()) return;
         if (story) store.selectedManuscript = names[0];
-        if (kind === "production") store.drawerData = names.length === 1 ? {source:names[0]} : null;
+        if (kind === "production") {
+          store.drawerData = {source:names.length === 1 ? names[0] : null,
+            mode:$("story-input")?.elements.asset_mode.value};
+        }
+        const manual = $("inbox-batch-form");
+        if (manual && manual.closest("details").open) {
+          const values = new FormData(manual);
+          const selected = new Set(values.getAll("files"));
+          const scroll = $("drawer-body").scrollTop;
+          // Rebuild thumbnails, not the creator's selections. Additional files
+          // must never implicitly join an existing group marked for adoption.
+          renderDrawerContent().then(() => {
+            const restored = $("inbox-batch-form");
+            if (!restored || load + 1 !== store.drawerLoad) return;
+            restored.closest("details").open = true;
+            restored.elements.asset_id.value = values.get("asset_id");
+            for (const item of restored.querySelectorAll('[name="files"]')) item.checked = selected.has(item.value);
+            restored.elements.move.checked = values.has("move");
+            restored.elements.select_latest.checked = values.has("select_latest");
+            $("drawer-body").scrollTop = scroll;
+          });
+          return;
+        }
         renderDrawerContent();
       }, kind === "handoff-builder" ? "核验编号请到收件箱。" : "");
     }
@@ -195,21 +222,21 @@ export function createDrawers(ui) {
 
     if (store.drawer === "handoff-builder") {
       titleEl.textContent = "生成批量生图交接包";
-      subEl.textContent = "输出渠道中立的离线交接页 (handoff.html) 与编号收件清单 (intake.json)";
-      const availableBatches = () => store.state.exports.filter(e => e.kind === "handoff" && e.handoff_revision);
+      subEl.textContent = "选择画面，生成离线提示词、参考图和收件单。";
+      const availableBatches = () => store.state.exports.filter(e => e.kind === "handoff" && e.handoff_revision && !e.production_key);
       let batches = availableBatches();
       const original = batches.find(e => e.name === store.drawerData?.batchName);
       const originalIds = new Set(original?.asset_ids);
       const pool = st.assets.filter(a => a.kind !== "style_anchor" || originalIds.has(a.id));
+      const parents = new Map(pool.map(a => [a.id, a]));
       const pendingSet = new Set(pool.filter(a => !a.selected_candidate_id &&
         !a.candidates.some(c => c.url && !c.archived) &&
-        (["portrait","diff"].includes(a.kind) || (a.character_ids || []).every(id => pool.some(p => p.id === id && p.selected_url)))
+        (["portrait","diff"].includes(a.kind) || (a.character_ids || []).every(id => parents.get(id)?.selected_url))
       ).map(a => a.id));
       const waiting = new Set(pool.filter(a => a.composed_prompt?.waiting_for).map(a => a.id));
       const defaultChecked = new Set([...pendingSet].filter(id => !waiting.has(id)));
       const parentId = store.drawerData?.parentId;
       const diffs = pool.filter(a => a.kind === "diff");
-      const parents = new Map(pool.map(a => [a.id, a]));
       const choices = new Map();
       for (const diff of diffs) {
         const parent = parents.get(diff.parent_asset_id);
@@ -245,7 +272,6 @@ export function createDrawers(ui) {
         (available.length ? '<button type="button" class="btn subtle" id="ho-pick-trial">做衍生图 · ' +
           available.length + ' 项有母图或候选</button>' : '') +
         '<p class="muted-sm" id="variant-summary" hidden></p>' +
-        '<div class="between">' +
         '<div class="row" style="gap:.3rem">' +
         '<button type="button" class="btn subtle" id="ho-pick-char">仅人物</button>' +
         (pool.some(a => a.kind === "portrait") ? '<button type="button" class="btn subtle" id="ho-pick-portrait">对白半身像</button>' : '') +
@@ -255,7 +281,7 @@ export function createDrawers(ui) {
         '<button type="button" class="btn subtle" id="ho-pick-pending">可开画 (' + defaultChecked.size + ')</button>' +
         '<button type="button" class="btn subtle" id="ho-pick-all">全选</button>' +
         '<button type="button" class="btn subtle" id="ho-pick-none">清除</button>' +
-        '</div></div><div id="handoff-build-result"></div></div>' +
+        '</div></div><div id="handoff-build-result"></div>' +
         '<div id="version-rows">' + versionRows + '</div>' +
         '<div class="stack" style="gap:.42rem">' +
         (pool.length
@@ -273,7 +299,10 @@ export function createDrawers(ui) {
                 (a.active_thumb_url ? '<img loading="lazy" decoding="async" src="' + esc(a.active_thumb_url) + '" alt="">' : '<span>待图</span>') +
                 '</div><div><div class="row"><input type="checkbox" name="asset_ids" data-sec="' + g.sec + '" value="' + esc(a.id) + '"' + (initialChecked.has(a.id) ? " checked" : "") + '>' +
                 '<strong>' + esc(a.title) + '</strong></div>' +
-                '<span class="muted-sm"><code>' + esc(a.id) + '</code> · ' + (a.kind === "diff" && choices.has(a.parent_asset_id) && waiting.has(a.id) ? '可用候选试作' : waiting.has(a.id) ? '待采用 ' + esc(a.composed_prompt.waiting_for) : (a.selected_candidate_id ? '已采用' : '待画')) + '</span></div></label>'
+                '<span class="muted-sm"><code>' + esc(a.id) + '</code> · ' + (a.selected_url ? '已采用' :
+                  a.candidates.some(c => c.url && !c.archived) ? '有候选待选' :
+                  a.kind === "diff" && choices.has(a.parent_asset_id) && waiting.has(a.id) ? '可用候选试作' :
+                  a.composed_prompt?.author_supplied ? '作者自备' : waiting.has(a.id) ? '待采用 ' + esc(a.composed_prompt.waiting_for) : defaultChecked.has(a.id) ? '可开画' : '待核对参考图') + '</span></div></label>'
               ).join("")
             ).join("")
           : '<p class="muted-sm">暂无可交接资产。</p>') +
@@ -303,14 +332,16 @@ export function createDrawers(ui) {
       const summarize = () => {
         const ids = new Set(boxes.filter(cb => cb.checked).map(cb => cb.value));
         const selectedDiffs = diffs.filter(a => ids.has(a.id));
+        const selectedParents = new Set(selectedDiffs.map(a => a.parent_asset_id));
         for (const row of rows) {
           const pid = row.dataset.parent;
-          row.hidden = !selectedDiffs.some(a => a.parent_asset_id === pid);
+          row.hidden = !selectedParents.has(pid);
           if (row.hidden) continue;
           const version = choices.get(pid).find(c => c.id === row.querySelector("select").value);
           const img = row.querySelector("img");
           img.hidden = !version;
-          if (version) img.src = version.thumb_url || version.url;
+          const src = version?.thumb_url || version?.url;
+          if (src && img.getAttribute("src") !== src) img.src = src;
         }
         const versions = pickedVersions();
         const active = selectedDiffs.filter(a => versions[a.parent_asset_id] || parents.get(a.parent_asset_id)?.selected_url);
@@ -321,31 +352,37 @@ export function createDrawers(ui) {
           (active.length - trials.length) + " · 待母图 " + (selectedDiffs.length - active.length) +
           "。下方可更换版本，试作不会切换采用。";
         const target = destination(ids);
+        const reserved = !target && nameInput.value.trim().toLowerCase() === "production-ready";
+        nameInput.setCustomValidity(reserved ? "此名称由自动编排使用，请换个名称。" : "");
         $("selection-count").textContent = "已选 " + ids.size + " / " + pool.length + " 项";
         const submit = batchForm.querySelector('[type="submit"]');
-        submit.disabled = !ids.size;
+        submit.disabled = !ids.size || reserved;
         submit.textContent = target ? "更新交接包" : "生成交接包";
-        $("batch-destination").textContent = target
+        $("batch-destination").textContent = reserved ? "此名称由自动编排使用，请换个名称。" : target
           ? "将替换「" + target.name + "」的 " + target.asset_count + " 项。要保留旧版，请填写新批次名。"
-          : "新建批次。名称留空时，相同资产和格式将优先更新最近一包。";
+          : "留空时优先更新同选图、同格式的手工包，保留自动包。";
       };
       const pick = test => {
         for (const cb of boxes) cb.checked = test(cb);
         summarize();
       };
-      for (const [id, sec] of Object.entries({ char: "character", prop: "prop", scene: "scene", diff: "diff" })) {
-        $("ho-pick-" + id).onclick = () => pick(cb => cb.dataset.sec === sec && defaultChecked.has(cb.value));
-        $("ho-pick-" + id).title = "仅勾选该分区中可开画的项目";
+      const pendingSections = new Set(boxes.filter(cb => defaultChecked.has(cb.value)).map(cb => cb.dataset.sec));
+      for (const [id, sec] of Object.entries({ char: "character", portrait:"portrait", prop: "prop", scene: "scene", diff: "diff" })) {
+        const button = $("ho-pick-" + id);
+        if (!button) continue;
+        button.hidden = !pendingSections.has(sec);
+        button.onclick = () => pick(cb => cb.dataset.sec === sec && defaultChecked.has(cb.value));
+        button.title = "仅勾选该分区中可开画的项目";
       }
-      $("ho-pick-portrait")?.addEventListener("click", () => pick(cb => cb.dataset.sec === "portrait" && defaultChecked.has(cb.value)));
       $("ho-pick-trial")?.addEventListener("click", () => {
         for (const row of rows) {
           const select = row.querySelector("select");
           if (!select.value) select.value = choices.get(row.dataset.parent).at(-1).id;
         }
-        pick(cb => available.some(a => a.id === cb.value));
+        const trialIds = new Set(available.map(a => a.id));
+        pick(cb => trialIds.has(cb.value));
       });
-      $("ho-pick-diff").disabled = !diffs.some(a => defaultChecked.has(a.id));
+      $("ho-pick-pending").hidden = !defaultChecked.size;
       $("ho-pick-pending").onclick = () => pick(cb => defaultChecked.has(cb.value));
       $("ho-pick-all").onclick = () => pick(() => true);
       $("ho-pick-none").onclick = () => pick(() => false);
@@ -373,9 +410,9 @@ export function createDrawers(ui) {
           });
           const exp = res.export;
           const pageUrl = mediaPathUrl(exp.export_dir + "/" + exp.page);
+          if (load !== store.drawerLoad) return;
           store.intakeManifestPath = exp.export_dir + "/" + exp.intake;
           store.intakeReport = null;
-          if (load !== store.drawerLoad) return;
           $("handoff-build-result").innerHTML =
             '<div class="intake-box"><strong>已生成批次：' + esc(exp.name) + '（' + exp.asset_count + ' 项）</strong>' +
             '<div class="row">' +
@@ -395,49 +432,18 @@ export function createDrawers(ui) {
 
     if (store.drawer === "inbox") {
       titleEl.textContent = "收件箱";
-      subEl.textContent = "按交接单编号一键校验归位，或手动批量导入候选图";
+      subEl.textContent = "先核对编号，再决定是否收为候选或采用。";
       const images = st.inbox.filter(i => i.kind === "image");
       const others = st.inbox.filter(i => i.kind !== "image");
       const targetId = store.drawerData?.targetAssetId || store.assetId || st.assets[0]?.id || "";
       const handoffExports = st.exports.filter(e => e.kind === "handoff" && e.intake_rel);
-      if (!store.intakeManifestPath && handoffExports.length) {
-        store.intakeManifestPath = handoffExports[0].intake_rel;
-      }
 
-      const rep = store.intakeReport;
-      const reportHtml = rep
-        ? '<div class="intake-report">' +
-          '<div><strong>校验结果：</strong>' + (rep.ready ? '<span class="pill selected">✓ 全部就绪（' + rep.matched.length + ' 张）</span>' : '<span class="pill base_ref">尚有待处理项</span>') + '</div>' +
-          (rep.matched.length ? '<div class="muted-sm">已匹配：' + rep.matched.map(m => esc(m.asset_id + " ← " + m.filename)).join("、") + '</div>' : '') +
-          (rep.misnamed?.length ? '<div>文件名待改：' + rep.misnamed.map(m => esc(m.file + " → " + m.expected)).join("、") + '</div>' : '') +
-          (rep.missing.length ? '<div style="color:var(--danger)">缺图：' + rep.missing.map(esc).join("、") + '</div>' : '') +
-          (rep.duplicates.length ? '<div style="color:var(--danger)">重名冲突：' + rep.duplicates.map(d => esc(d.asset_id + "(" + d.files.join("/") + ")")).join("；") + '</div>' : '') +
-          (rep.unchanged.length ? '<div style="color:var(--warn)">仍是上一轮旧图：' + rep.unchanged.map(u => esc(u.file)).join("、") + '</div>' : '') +
-          (rep.invalid.length ? '<div style="color:var(--danger)">待处理：' + rep.invalid.map(i => esc(i.file + ": " + i.error)).join("；") + '</div>' : '') +
-          (rep.candidate_only_ids?.length ? '<div class="muted-sm">多版本或母图待核对，仅可收为候选 · ' + rep.candidate_only_ids.map(esc).join("、") + '</div>' : '') +
-          (rep.candidates?.length ? '<div style="color:var(--ok)">已归入候选，未切换采用。' + rep.candidates.map(a => esc(a.asset_id + "/" + a.candidate_id)).join("、") + '</div>' : '') +
-          (rep.adopted?.length ? '<div style="color:var(--ok)">已整批导入并采用：' + rep.adopted.map(a => esc(a.asset_id + "/" + a.candidate_id)).join("、") + '</div>' : '') +
-          '</div>'
-        : '';
-
-      const intakeSectionHtml = handoffExports.length
-        ? '<div class="intake-box">' +
-          '<div class="between"><strong>按交接清单（编号）校验收件</strong><button type="button" class="btn subtle" id="btn-inbox-new-handoff">+ 新建交接包</button></div>' +
-          '<label class="field">选择交接批次<select id="intake-manifest-select">' +
-          handoffExports.map(e => '<option value="' + esc(e.intake_rel) + '"' + (e.intake_rel === store.intakeManifestPath ? " selected" : "") + '>' + esc(e.name + " (" + (e.asset_count || 0) + " 张)") + '</option>').join("") +
-          '</select></label>' +
-          '<div class="row">' +
-          '<button type="button" class="btn subtle" id="btn-intake-check">先校验收件箱</button>' +
-          '<button type="button" class="btn primary" id="btn-intake-candidates">仅收匹配项为候选</button>' +
-          '<button type="button" class="btn subtle" id="btn-intake-apply">全部到齐后采用</button>' +
-          '</div><p class="muted-sm">分批回图可先收候选。缺图、重名和已过期项跳过，已有相同图片自动复用。</p>' + reportHtml + '</div>'
-        : '<div class="intake-box"><div class="between"><span class="muted-sm">需要按资产编号自动核验多张成图？</span>' +
-          '<button type="button" class="btn subtle" id="btn-inbox-new-handoff">+ 生成批量交接包</button></div></div>';
-
+      const manual = !handoffExports.length || store.drawerData?.targetAssetId;
       body.innerHTML =
-        intakeSectionHtml +
+        '<section class="intake-box"></section>' +
         (images.length
-          ? '<form id="inbox-batch-form" class="stack">' +
+          ? '<details class="inbox-manual"'+(manual?" open":"")+'><summary>手动归位 · '+images.length+' 张图片</summary>' +
+            '<form id="inbox-batch-form" class="stack">' +
             '<label class="field">手动归位到指定资产<select name="asset_id">' +
             st.assets.map(a => '<option value="' + esc(a.id) + '"' + (a.id === targetId ? " selected" : "") + '>' + esc("[" + (KIND_LABELS[a.kind] || a.kind) + "] " + a.title) + '</option>').join("") +
             '</select></label>' +
@@ -452,7 +458,7 @@ export function createDrawers(ui) {
             '<label class="check-chip"><input type="checkbox" name="select_latest">采用最后一张所选图</label>' +
             '<label class="check-chip"><input type="checkbox" name="move">归位后移出 inbox</label>' +
             '</div>' +
-            '<button type="submit" class="btn primary">批量归位所选图片</button></form>'
+            '<button type="submit" class="btn primary">批量归位所选图片</button></form></details>'
           : '<p class="muted-sm">收件箱中暂无待归位图片。可将生成的图片或视频放入项目 <code>inbox/</code> 目录。</p>') +
         (others.length
           ? '<div class="stack" style="margin-top:.6rem"><strong>视频 / 音频文件</strong>' +
@@ -460,44 +466,16 @@ export function createDrawers(ui) {
             '</div>'
           : '');
 
-      $("btn-inbox-new-handoff")?.addEventListener("click", () => openDrawer("handoff-builder"));
-      $("intake-manifest-select")?.addEventListener("change", e => {
-        store.intakeManifestPath = e.target.value;
-        store.intakeReport = null;
-        renderDrawerContent();
-      });
-      const runIntake = async (apply, candidatesOnly = false) => {
-        const mpath = $("intake-manifest-select")?.value || store.intakeManifestPath;
-        if (!mpath || store.busy) return;
-        const controls = [$("btn-intake-candidates"), $("btn-intake-check"), $("btn-intake-apply"), $("intake-manifest-select")];
-        controls.forEach(el => { el.disabled = true; });
-        store.busy = true;
-        try {
-          const batch = handoffExports.find(item => item.intake_rel === mpath);
-          const res = await apiPostJson("/api/intake/numbered", {
-            manifest_path: mpath, apply, candidates_only: candidatesOnly, expected_revision: batch?.handoff_revision,
-          });
-          if (store.drawerLoad !== load) return;
-          store.intakeReport = res.report;
-          if (candidatesOnly) toast("已归入候选 " + res.report.candidates.length + " 张，未切换采用。");
-          else if (apply && res.report.ready) toast("整批 " + res.report.adopted.length + " 张成图已校验归位并采用！");
-          else if (apply) toast("还有未通过的项目，请核对报告。未切换采用。", "error");
-          else toast(res.report.ready ? "收件箱校验通过，可一键导入采用" : "校验完成，请查看清单", res.report.ready ? "ok" : "info");
-          renderDrawerContent();
-        } catch (err) { toast(err.message, "error"); }
-        finally { store.busy = false; controls.forEach(el => { el.disabled = false; }); }
-      };
-      $("btn-intake-check")?.addEventListener("click", () => runIntake(false));
-      $("btn-intake-candidates")?.addEventListener("click", () => runIntake(false, true));
-      $("btn-intake-apply")?.addEventListener("click", () => runIntake(true));
-
+      mountIntake(ui, body.querySelector(".intake-box"), images, handoffExports, load, openDrawer);
       $("inbox-batch-form")?.addEventListener("submit", async e => {
         e.preventDefault();
-        const fd = new FormData(e.currentTarget);
+        const form = e.currentTarget;
+        if (store.busy || form.inert) return;
+        const fd = new FormData(form);
         const aid = (fd.get("asset_id") || "").toString();
         const files = fd.getAll("files").map(v => v.toString());
         if (!aid || !files.length) { toast("请至少勾选一张图片", "error"); return; }
-        store.busy = true;
+        store.busy = form.inert = true;
         try {
           await apiPostJson("/api/assets/" + encodeURIComponent(aid) + "/candidates", {
             inbox_files: files,
@@ -505,9 +483,9 @@ export function createDrawers(ui) {
             move: fd.get("move") === "on",
           });
           toast("已批量归位 " + files.length + " 张候选图！");
-          closeDrawer();
+          if (load === store.drawerLoad) closeDrawer();
         } catch (err) { toast(err.message, "error"); }
-        finally { store.busy = false; }
+        finally { store.busy = form.inert = false; }
       });
       return;
     }
@@ -516,29 +494,15 @@ export function createDrawers(ui) {
       titleEl.textContent = "小说原文 (manuscript/)";
       subEl.textContent = "保存原文后，可在「自动编排」里生成分镜和待渲染清单";
       const list = st.manuscripts;
-      const chosen = store.selectedManuscript && list.some(m => m.name === store.selectedManuscript)
+      let chosen = store.selectedManuscript && list.some(m => m.name === store.selectedManuscript)
         ? store.selectedManuscript : list[0]?.name || null;
       store.selectedManuscript = chosen;
-
-      let contentText = "";
-      if (chosen) {
-        if (store.manuscriptCache.has(chosen)) {
-          contentText = store.manuscriptCache.get(chosen);
-        } else {
-          try {
-            const r = await apiGet("/api/manuscripts/" + encodeURIComponent(chosen));
-            contentText = r.content;
-            store.manuscriptCache.set(chosen, contentText);
-          } catch { contentText = "（读取失败）"; }
-        }
-      }
-      if (load !== store.drawerLoad) return;
 
       body.innerHTML =
         (list.length
           ? '<div class="row"><button type="button" class="btn primary" id="ms-prepare">编排本篇</button><select id="ms-select" style="flex:1">' +
             list.map(m => '<option value="' + esc(m.name) + '"' + (m.name === chosen ? " selected" : "") + '>' + esc(m.name + " (" + m.chars + " 字)") + '</option>').join("") +
-            '</select></div><div class="manuscript-viewer">' + esc(contentText) + '</div>'
+            '</select></div><div class="manuscript-viewer"></div>'
           : '<p class="muted-sm">还没有放入小说原文文件。</p>') +
         '<form id="ms-add-form" class="stack" style="border-top:1px solid var(--line);padding-top:.85rem">' +
         '<strong>粘贴 / 新建一篇原文</strong>' +
@@ -546,29 +510,49 @@ export function createDrawers(ui) {
         '<label class="field">正文内容<textarea name="content" rows="6" required placeholder="粘贴小说原文片段…"></textarea></label>' +
         '<button type="submit" class="btn primary">保存至 manuscript/</button></form>';
 
+      let read = 0;
+      async function viewManuscript(name) {
+        const request = ++read;
+        const revision = store.state.revision;
+        const viewer = body.querySelector(".manuscript-viewer");
+        const prepare = $("ms-prepare");
+        chosen = store.selectedManuscript = name;
+        viewer.textContent = "正在读取原稿…";
+        viewer.scrollTop = 0;
+        prepare.disabled = true;
+        try {
+          const content = store.manuscriptCache.get(name) ??
+            (await apiGet("/api/manuscripts/" + encodeURIComponent(name))).content;
+          if (request !== read || load !== store.drawerLoad) return;
+          if (revision === store.state.revision) store.manuscriptCache.set(name, content);
+          viewer.textContent = content;
+          prepare.disabled = false;
+        } catch {
+          if (request === read && load === store.drawerLoad) viewer.textContent = "无法读取原稿，请核对文件和 UTF-8 编码。";
+        }
+      }
+      if (chosen) void viewManuscript(chosen);
       $("ms-prepare")?.addEventListener("click", async () => {
         if (!hasDrawerDraft() || await inkConfirm("下方的原文尚未保存。","离开原稿？","放弃并离开","继续编辑",true)) openDrawer("production", { source: chosen });
       });
-      $("ms-select")?.addEventListener("change", async e => {
-        if (hasDrawerDraft() && !await inkConfirm("切换会放弃下方尚未保存的内容。","切换原稿？","放弃并切换","继续编辑",true)) {
-          e.target.value = chosen;
-          return;
-        }
-        store.selectedManuscript = e.target.value;
-        renderDrawerContent();
-      });
+      $("ms-select")?.addEventListener("change", e => viewManuscript(e.target.value));
       $("ms-add-form").onsubmit = async e => {
         e.preventDefault();
-        const fd = new FormData(e.currentTarget);
+        const form = e.currentTarget;
+        if (form.inert || store.busy) return;
+        const fd = new FormData(form);
         const name = (fd.get("name") || "").toString().trim();
         const content = (fd.get("content") || "").toString();
+        store.busy = form.inert = true;
         try {
           await apiPostJson("/api/manuscripts", { name, content });
+          if (load !== store.drawerLoad) return;
           store.manuscriptCache.set(name, content);
           store.selectedManuscript = name;
           toast("原文已保存至 manuscript/" + name);
           renderDrawerContent();
         } catch (err) { toast(err.message, "error"); }
+        finally { store.busy = form.inert = false; }
       };
       return;
     }
@@ -750,6 +734,19 @@ export function createDrawers(ui) {
         '</div>' +
         '<button type="submit" class="btn primary">保存视觉资产</button></form>';
 
+      const kindField = $("asset-upsert-form").elements.kind;
+      function syncAssetFields() {
+        const author = st.project.asset_mode === "author" && ["character", "prop"].includes(kindField.value);
+        for (const name of ["render_brief","prompt_brief","negative_brief","composition_note","leave_dialogue_space"]) {
+          kindField.form.elements[name].closest("label").hidden = author;
+        }
+        subEl.textContent = kindField.value === "character" ?
+          "同一人物一张正、侧、背全身设定。动作、神情和临时状态留在分镜。" :
+          author ? "作者自备物品参考，不需要出图提示词。" :
+          kindField.value === "portrait" ? "4:5 单人半身，沿用确认过的人设。" : "按画面需要填写，保留已有参考。";
+      }
+      kindField.onchange = syncAssetFields;
+      syncAssetFields();
       $("asset-upsert-form").onsubmit = async e => {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);
@@ -827,5 +824,18 @@ export function createDrawers(ui) {
     }
   }
 
-  return { openDrawer, dismissDrawer, hasDrawerDraft };
+  function canRefreshDrawer() {
+    if (store.drawer === "production") {
+      const form = $("story-input");
+      return !!form && !form.inert && !form.elements.story.value &&
+        form.elements.asset_mode.value === (store.state.project.asset_mode || "");
+    }
+    if (store.drawer === "inbox") {
+      const form = $("inbox-batch-form");
+      return !form || (!form.closest("details").open && !form.querySelector("input:checked") &&
+        ![...form.elements.asset_id.options].some(o => o.selected !== o.defaultSelected));
+    }
+    return !store.drawer;
+  }
+  return { openDrawer, closeDrawer, dismissDrawer, hasDrawerDraft, canRefreshDrawer, refreshDrawer: renderDrawerContent };
 }

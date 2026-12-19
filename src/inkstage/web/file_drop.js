@@ -47,7 +47,10 @@ export async function copyFiles(ui, target, files, done, status) {
     }
     if (results.length) {
       applyState((await apiGet("/api/state")).state);
-      if (target === "inbox") store.intakeReport = null;
+      if (target === "inbox") {
+        store.intakeReport = null;
+        if (!store.drawer) store.intakeManifestPath = "";
+      }
     }
     const copied = results.filter(r => r.copied).length;
     const label = "已复制 " + copied + " 份" + (results.length > copied ? " · 相同文件跳过 " + (results.length-copied) + " 份" : "") +
@@ -68,11 +71,14 @@ export function mountFileDrop(ui, host, target, done, help="") {
   zone.innerHTML = `<div><strong>${text ? "拖入 TXT 或 Markdown 原稿" : "拖入回图、视频或音频"}</strong>
     <div class="muted-sm">只复制到 ${target}/，原件保留。${ui.esc(help)}</div></div>
     <div class="row"><button type="button" class="btn subtle" data-pick>选择文件</button>
+      <button type="button" class="btn subtle" data-open-folder>打开目录</button>
       <button type="button" class="btn subtle" data-path title="${ui.esc(dest)}">复制目录</button></div>
     <input type="file" multiple hidden accept="${text?".txt,.md":"image/*,video/*,audio/*"}">
     <div class="muted-sm" role="status"></div>`;
   const picker = zone.querySelector("input");
   const send = files => copyFiles(ui,target,files,done,zone.querySelector('[role="status"]'));
+  zone.querySelector("[data-open-folder]").onclick = () =>
+    ui.apiPostJson("/api/open-folder?include_state=0", {target}, {apply:false}).catch(e => ui.toast(e.message,"error"));
   zone.querySelector("[data-path]").onclick = () => ui.copyClipboard(dest, "目录路径");
   zone.querySelector("[data-pick]").onclick = () => picker.click();
   picker.onchange = () => { send([...picker.files]); picker.value = ""; };

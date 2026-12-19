@@ -66,6 +66,8 @@ main>section,article { margin:auto; max-width:1360px; }
 .refs { display:grid; grid-template-columns:repeat(auto-fill,minmax(82px,1fr)); gap:7px; }
 .refs button { padding:4px; min-width:0; font-size:.8rem; }
 .refs img { display:block; width:100%; aspect-ratio:16/9; object-fit:contain; background:#f0f1ee; margin-bottom:4px; }
+.ref-nav { gap:6px; justify-content:center; }
+.ref-nav button { min-width:36px; min-height:30px; padding:0 8px; font-size:1.2rem; }
 .ref-caption { font-size:.9rem; overflow-wrap:anywhere; }
 textarea { width:100%; resize:vertical; border:1px solid var(--line); border-radius:8px; font-size:1.01rem; line-height:1.85; padding:15px 17px; background:var(--wash); min-height:100px; }
 textarea#prompt { min-height:222px; field-sizing:content; max-height:50vh; }

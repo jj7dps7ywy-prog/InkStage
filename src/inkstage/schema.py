@@ -75,6 +75,12 @@ def normalize_global_directive(data: Any) -> dict[str, Any] | None:
     }
 
 
+def asset_mode(value):
+    if value not in (None, "author", "agent"):
+        raise ValueError("资产分工只能选择 author（作者自备）或 agent（Agent 补全提示词）")
+    return value
+
+
 def normalize_project_config(data: dict[str, Any]) -> dict[str, Any]:
     if int(data.get("schema", SCHEMA_VERSION)) != SCHEMA_VERSION:
         raise ValueError(f"不支持的项目配置版本：{data.get('schema')}（当前支持 schema={SCHEMA_VERSION}）")
@@ -97,6 +103,7 @@ def normalize_project_config(data: dict[str, Any]) -> dict[str, Any]:
         "id": pid,
         "title": title,
         "subtitle": str(data.get("subtitle") or "").strip(),
+        "asset_mode": asset_mode(data.get("asset_mode")),
         "canvas": canvas,
         "fps": fps,
         "dialogue_box_ratio": round(ratio, 3),

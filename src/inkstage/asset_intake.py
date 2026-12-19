@@ -16,6 +16,25 @@ from .schema import valid_slug
 from .workspace import Workspace, WorkspaceConflict
 
 COPY_SUFFIX = re.compile(r"(?:\s*(?:\(\d+\)|（\d+）)|[ _-]+(?:copy(?:[ _-]+\d+)?|副本|\d+)|\.[a-z0-9]+)$", re.I)
+VARIANT = re.compile(r"([a-z0-9][a-z0-9_-]{0,63})(?:（[^（）]+）|\([^()]+\))(?:（版本\d+）)?$")
+
+
+def index_returns(entries, expected):
+    """Group once, with exact IDs taking precedence over apparent copy suffixes."""
+    grouped = {aid: ([], [], []) for aid in expected}
+    for entry in entries:
+        stem = entry.stem.casefold()
+        if stem in grouped:
+            grouped[stem][0].append(entry)
+            continue
+        original = COPY_SUFFIX.sub("", stem)
+        if original in grouped:
+            grouped[original][1].append(entry)
+            continue
+        variant = VARIANT.fullmatch(stem)
+        if variant and variant[1] in grouped:
+            grouped[variant[1]][2].append(entry)
+    return grouped
 
 
 def _check_trial_parent(assets: AssetManager, parent: dict, row: dict) -> None:
@@ -26,6 +45,7 @@ def _check_trial_parent(assets: AssetManager, parent: dict, row: dict) -> None:
 
 def receive_numbered(
     workspace: Workspace, manifest_path: Path | str, *, apply: bool = False, candidates_only: bool = False,
+    expected_matches: list | None = None, preview_cache: dict | None = None,
 ) -> dict[str, Any]:
     if type(apply) is not bool:
         raise ValueError("apply 必须是布尔值，只有 true 才会整批采用。")
@@ -54,12 +74,10 @@ def receive_numbered(
         "missing": [], "duplicates": [], "misnamed": [], "invalid": [], "unchanged": [], "adopted": [], "candidates": [],
     }
     to_check = []
+    grouped = index_returns(entries, expected)
     for aid, row in expected.items():
-        matches = [p for p in entries if p.stem.casefold() == aid]
-        near = [p for p in entries if p.stem.casefold() not in expected and COPY_SUFFIX.sub("", p.stem.casefold()) == aid]
+        matches, near, variants = grouped[aid]
         # Parenthesized shot labels identify variants, never a preferred take.
-        variants = [p for p in entries if re.fullmatch(
-            re.escape(aid) + r"(?:（[^（）]+）|\([^()]+\))(?:（版本\d+）)?", p.stem.casefold()) and p not in near]
         related = matches + near + variants
         if (near and len(related) > 1) or len(matches) > 1:
             report["duplicates"].append({"asset_id": aid, "files": [p.name for p in related]})
@@ -75,19 +93,28 @@ def receive_numbered(
                 report["misnamed"].append({"asset_id": aid, "file": near[0].name, "expected": expected_name})
             continue
         to_check.append((aid, matches[0]))
+    # Only reuse successful probe metadata for read-only previews, never the
+    # match, adoption, revision or dependency checks. Bytes are always hashed.
+    seen = preview_cache if preview_cache is not None and not (apply or candidates_only) else {}
     for aid, entry in to_check:
         row = expected[aid]
         try:
             path = workspace.resolve_inbox_file(entry.name)
-            info = inspect_visual(path, still=True)
-            suffixes = info["image_suffixes"]
-            if not suffixes:
-                raise ValueError(f"实际文件须是可解码的静态图，当前识别为 {info['codec'] or '未知格式'}。")
-            archive_name = entry.name if entry.suffix.lower() in suffixes else entry.with_suffix(suffixes[0]).name
             digest = hash_file(path)
             if digest == row.get("previous_sha256"):
                 report["unchanged"].append({"asset_id": aid, "file": entry.name})
                 continue
+            info = seen.get(digest)
+            if info is None:
+                info = inspect_visual(path, still=True)
+                if info["image_suffixes"]:
+                    if len(seen) >= 256:
+                        del seen[next(iter(seen))]
+                    seen[digest] = info
+            suffixes = info["image_suffixes"]
+            if not suffixes:
+                raise ValueError(f"实际文件须是可解码的静态图，当前识别为 {info['codec'] or '未知格式'}。")
+            archive_name = entry.name if entry.suffix.lower() in suffixes else entry.with_suffix(suffixes[0]).name
             asset = assets.get_asset(aid)
             active = asset.get("selected_candidate_id")
             if "previous_candidate_id" in row and row["previous_candidate_id"] != active:
@@ -127,7 +154,13 @@ def receive_numbered(
         _, original = assets.resolve_candidate_image(parent_id, row["parent_candidate_id"])
         if (not original or original["original_sha256"] != by_id[parent_id]["sha256"]) and aid not in report["candidate_only_ids"]:
             report["candidate_only_ids"].append(aid)
-    report["ready"] = len(report["matched"]) == len(expected) and not report["candidate_only_ids"]
+    report["candidate_only_ids"] = list(dict.fromkeys(report["candidate_only_ids"]))
+    report["ready"] = (set(by_id) == set(expected) and not report["candidate_only_ids"]
+                       and len(report["matched"]) == len(expected))
+    if expected_matches is not None:
+        actual = [[m["asset_id"], m["filename"], m["sha256"]] for m in report["matched"]]
+        if actual != expected_matches:
+            raise WorkspaceConflict("回图或匹配结果已改变，未导入。请重新核对。")
     if not report["matched"] or not (candidates_only or (apply and report["ready"])):
         return report
 
@@ -155,6 +188,7 @@ def receive_numbered(
                     if not (row.get("trial_parent") and candidates_only) and parent["selected_candidate_id"] != row["parent_candidate_id"]:
                         raise WorkspaceConflict(f"{aid} 的母图已更换，请重新核对差分。")
             received = []
+            received_ids = set()
             for item in report["matched"]:
                 aid, name, archive_name = item["asset_id"], item["filename"], item["archive_filename"]
                 asset = assets.get_asset(aid)
@@ -175,7 +209,10 @@ def receive_numbered(
                                   "reference": row.get("reference"), "reference_sha256": row.get("reference_sha256")},
                     )
                     added.append((aid, candidate["id"]))
-                received.append({"asset_id": aid, "candidate_id": candidate["id"]})
+                identity = (aid, candidate["id"])
+                if identity not in received_ids:
+                    received_ids.add(identity)
+                    received.append({"asset_id": aid, "candidate_id": candidate["id"]})
             if candidates_only:
                 report["candidates"] = received
             else:

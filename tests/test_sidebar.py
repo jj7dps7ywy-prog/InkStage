@@ -87,14 +87,16 @@ setImmediate(()=>{
         args = {"path": str(self.ws.root), "action": "resolve", "revision": current["revision"]}
         with patch("inkstage.sidebar.confirm_takeover", return_value=False):
             self.assertTrue(self.b.panel.action(args)["cancelled"])
-        self.a.call_tool("inkstage_prepare", {"session_key": old, "text": "星空。", "apply": True})
+        self.a.call_tool("inkstage_prepare", {"session_key": old, "asset_mode":"agent", "text": "星空。", "apply": True})
         with patch("inkstage.sidebar.confirm_takeover", return_value=True):
             new = self.b.panel.action(args)["key"]
             self.assertTrue(self.a.panel.action(args)["changed"])
         with self.assertRaises(Occupied):
             self.a.call_tool("inkstage_prepare", {"session_key": old, "text": "stale", "apply": True})
         self.a.panel.shutdown()
-        self.assertEqual(self.b.panel.action({"session_key": new, "action": "refresh"})["screens"], 1)
+        refreshed = self.b.panel.action({"session_key": new, "action": "refresh"})
+        self.assertEqual(refreshed["screens"], 1)
+        self.assertEqual(self.b.panel.action({"session_key": new, "action": "check"})["revision"], refreshed["revision"])
         self.b.panel.shutdown()
         self.assertFalse(owner(self.ws.root))
 
@@ -103,7 +105,7 @@ setImmediate(()=>{
         self.assertIn("conflict", self.choose(self.a, self.ws))
         b = self.choose(self.a, self.other)["key"]
         self.a.call_tool("inkstage_prepare", {"session_key": b, "project_dir": str(self.ws.root),
-                                               "text": "海岸。", "apply": True})
+                                               "asset_mode":"agent", "text": "海岸。", "apply": True})
         self.assertFalse(self.ws.list_manuscripts())
         self.assertTrue(self.other.list_manuscripts())
         with self.assertRaises(Occupied):

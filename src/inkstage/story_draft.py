@@ -7,14 +7,21 @@ import re
 from .schema import normalize_asset, normalize_chapter
 
 CHAPTER = re.compile(r"^(?:#\s+(.+)|(第[零一二三四五六七八九十百千万两\d]+[章回卷篇].{0,60}|chapter\s+\d+.*))$", re.I)
-TAGGED = re.compile(r"^##\s+(?:s\d+\b|(?:screen|id|asset):|.*\|\s*(?:asset|kind|speaker|transition):)", re.I)
+TAGGED = re.compile(r"^##\s+(?:s\d+[a-z]?(?=\s|\||$)|(?:screen|id|asset):|.*\|\s*(?:asset|kind|speaker|transition):)", re.I)
 SCENE = re.compile(r"^(?:#{2,}\s+|(?:场景|地点|镜头|转场|时间|scene|shot)\s*[：:]\s*|"
                    r"[【\[](?:场景|镜头|转场)[】\]]\s*|(?=(?:INT\.|EXT\.|内景[ ·，]|外景[ ·，]|第[\d一二三四五六七八九十]+[幕场镜])))(.+)", re.I)
 CHANGE = re.compile(r"^(?:(?:差分|局部|表情)[：:]|[【\[](?:差分|局部|表情)[】\]])\s*(.+)")
 CUE = re.compile(r"^(?:[【\[]([^】\]]{1,24})[】\]]\s*[：:]?|([\w· .-]{1,24})[：:](?!//))\s*(.*)$")
 TURN = re.compile(r"^(?:翌日|次日|第二天|几天后|多年后|与此同时|另一边|当晚|天亮时|入夜后|清晨|黄昏|深夜)(?=[，。 、]|$)")
 NARRATOR = {"旁白", "叙述", "独白", "动作", "画面", "音效", "字幕", "环境", "narrator", "sfx"}
-QUOTED = re.compile(r'^(?:“.*”|「.*」|".*")$')
+QUOTED = re.compile(r'^(?:“.*”|「.*」|『.*』|".*")$')
+STAGE_CUE = re.compile(r"([\w· .-]{1,16})\s*[（(]([^()（）]{1,44})[）)]\s*[：:]\s*(.+)$")
+SPEECH = r"(?:低声|轻声|小声|大声|笑着|缓缓)?(?:说道|问道|答道|说|问|喊|答)"
+INLINE_NAME = re.compile(r"\s*([一-鿿]{2,6})[：:](?!//)")
+NEXT_BEAT = re.compile(
+    r'\s*(?=(?:[一-鿿]{1,8}' + SPEECH + r'[：:]|[“「『"]|'
+    r'次日|翌日|第二天|几天后|与此同时|当晚|多年后|另一边|天亮时|入夜后))'
+)
 
 
 def digest(value: str) -> str:
@@ -24,7 +31,7 @@ def digest(value: str) -> str:
 def sections(text, fallback):
     title, lines = fallback, []
     for raw in text.removeprefix("\ufeff").splitlines():
-        m = CHAPTER.match(re.sub(r"^#{2,}\\s+(?=第|chapter\\b)", "", raw.strip(), flags=re.I))
+        m = CHAPTER.match(re.sub(r"^#{2,}\s+(?=第|chapter\b)", "", raw.strip(), flags=re.I))
         if m:
             if any(line.strip() for line in lines):
                 yield title, lines
@@ -38,16 +45,24 @@ def sections(text, fallback):
 
 def beats(text, limit=88):
     """Prefer complete sentences, never drop text at an unusually long clause."""
-    while len(text) > limit:
-        end = next((max(text.rfind(c, 0, limit) for c in punct) + 1
-                    for punct in ("。！？…!?", "，、；,; ", "：:")
-                    if any(c in text[limit // 3:limit] for c in punct)), limit)
-        while end < len(text) and text[end] in '”」』）':
+    start = 0
+    while len(text) - start > limit:
+        # Work on the bounded prefix. A closing quote or an ellipsis must not
+        # be left as a separate screen when it straddles the length limit.
+        end = start + limit
+        for punct in ("。！？…!?", "，、；,; ", "：:"):
+            pos = max(text.rfind(c, start + limit // 3, end) for c in punct)
+            if pos >= 0:
+                end = pos + 1
+                break
+        while end < len(text) and text[end] in '”」』）…':
             end += 1
-        yield text[:end].rstrip()
-        text = text[end:].lstrip()
-    if text:
-        yield text
+        yield text[start:end].rstrip()
+        start = end
+        while start < len(text) and text[start].isspace():
+            start += 1
+    if start < len(text):
+        yield text[start:]
 
 
 def script_lines(lines):
@@ -57,13 +72,36 @@ def script_lines(lines):
         if not line:
             continue
         # A labelled script line is already one speech, even with punctuation.
-        if (CUE.match(line) or SCENE.match(line)) and not re.search(r"[：:]\s*[“「]", line):
+        if SCENE.match(line) or CHANGE.match(line) or (
+            (CUE.match(line) or STAGE_CUE.match(line)) and not re.search(r'[：:】\]]\s*[“「『"]', line)
+        ):
             yield line
             continue
-        for part in re.split(r"(?<=[。！？」「”])(?=(?:[一-鿿]{1,8}(?:说|问|答|喊|道)[：:]|[“「]|"
-                             r"次日|翌日|第二天|与此同时|当晚|多年后))|(?<=[」”])(?=[^，。！？、；])", line):
-            if part.strip():
-                yield part.strip()
+        # Split outside balanced quotes only. A time word or a quoted name
+        # inside a speech does not start a new scene or change the speaker.
+        pairs = {"“": "”", "「": "」", "『": "』", '"': '"'}
+        closers = []
+        start = 0
+        for i, char in enumerate(line):
+            if not closers and i and line[i-1] in "。！？!?" and (
+                NEXT_BEAT.match(line, i) or STAGE_CUE.match(line, i)
+                or ((cue := INLINE_NAME.match(line, i)) and cue[1] in line[start:i] and dialogue(cue[1] + "：…")[0])
+            ):
+                if line[start:i].strip():
+                    yield line[start:i].strip()
+                start = i
+            if closers and char == closers[-1]:
+                closers.pop()
+                if (not closers and i+1 < len(line) and line[i+1] not in "，。！？、；,.:：!?…"
+                        and (line[start:i+1].lstrip().startswith(tuple(pairs))
+                             or re.search(r'[：:】\]]\s*[“「『"]', line[start:i+1]))):
+                    yield line[start:i+1].strip()
+                    start = i+1
+            elif char in pairs:
+                closers.append(pairs[char])
+        part = line[start:]
+        if part.strip():
+            yield part.strip()
 
 
 def dialogue(line):
@@ -79,7 +117,7 @@ def dialogue(line):
     }:
         return "", line
     if not match[1]:
-        name = re.sub(r"(?:低声|轻声|小声|大声|笑着|缓缓)?(?:说道|问道|答道|说|问|喊|答)$", "", name)
+        name = re.sub(SPEECH + "$", "", name)
         if not name or name in {"他", "她", "它", "有人"} or len(name) > 16 or re.search(r"[的在向把从对]|想起|写着|看见|发现|告诉|例如", name):
             return "", line
     return name, text
@@ -123,7 +161,12 @@ def plain_screens(cid, title, lines, hints):
             hints[current] = dict(id=current, kind="diff", title=change[1][:42],
                                   parent_asset_id=master, render_brief=change[1])
             line = change[1]
+        direction = STAGE_CUE.match(line) if not change else None
         speaker, text = dialogue(line) if not change else ("", line)
+        if direction:
+            actor, words = dialogue(direction[1].strip() + "：" + direction[3])
+            if actor:
+                speaker, text = actor, words
         for beat in beats(text):
             if scene and not change and not speaker and (TURN.match(beat) or len(scene) >= 6):
                 finish()
@@ -134,6 +177,8 @@ def plain_screens(cid, title, lines, hints):
                 pending = False
             scr = dict(id=f"s{len(screens)+1:03d}", speaker=speaker, text=beat, asset_id=current,
                        transition="dissolve" if screens and not scene else None)
+            if direction and speaker:
+                scr["tension_note"] = direction[2].strip()
             scene.append(scr)
             screens.append(scr)
     if pending:
@@ -147,7 +192,14 @@ def plain_screens(cid, title, lines, hints):
     return screens
 
 
-def draft_source(manager, name, text, known):
+# Keep narrative actions out of character turnarounds.
+APPEARANCE = re.compile(
+    r"[黑白红蓝绿灰棕黄紫金银青褐深浅暗米藏靛粉橙绯墨长短直卷旧素厚薄细粗宽窄色的纹格条羊毛皮布棉丝绒呢麻制圆方框边金属双排扣]{0,12}"
+    r"(?:头发|发髻|辫子|短发|长发|卷发|瞳孔|眼镜|围巾|外套|风衣|制服|长裙|短裙|帽子|皮鞋|靴子|衬衫|长裤|手套|大衣)"
+)
+
+
+def draft_source(manager, name, text, known, mode):
     """Keep explicit cuts, IDs, voices and choices. Fill only absent asset records."""
     signature = digest(text)
     chapters, hints = [], {}
@@ -182,7 +234,6 @@ def draft_source(manager, name, text, known):
         # Collect only details present in this story. Do not invent costumes or ages.
         narration = [fragment for s in ch["screens"] if not s["speaker"]
                      for fragment in re.split(r"[。！？]", s["text"]) if fragment]
-        context = {}
         for screen in ch["screens"]:
             aid = screen["asset_id"]
             if aid and aid in hints and hints[aid]["kind"] == "diff" and previous:
@@ -193,20 +244,38 @@ def draft_source(manager, name, text, known):
             if not speaker or speaker.lower() in NARRATOR:
                 continue
             matches = names.get(speaker, [])
+            if len(matches) > 1:
+                # Only an explicitly bound portrait can disambiguate two looks.
+                bound = known.get(screen["speaker_portrait_id"], {}).get("parent_asset_id")
+                if bound not in matches:
+                    continue
+                matches = [bound]
             cast = matches[0] if len(matches) == 1 else "cast-" + digest(speaker)[:10]
-            if speaker not in context:
-                context[speaker] = next((s for s in narration if speaker in s), "")
-            clue = context[speaker]
-            detail = f"原文线索，{clue[:72]}。" if clue else ""
-            hints.setdefault(cast, dict(id=cast, kind="character", title=speaker,
-                                         render_brief=f"人物设定，{speaker}。{detail}单人全身，轮廓、衣着和发型清楚，素色背景，无文字。"))
+            if cast not in known and cast not in hints:
+                card = dict(id=cast, kind="character", title=speaker)
+                if mode == "agent":
+                    cues = [cue for line in narration if speaker in line
+                            for part in re.split(r"[，,；;]", line) if speaker in part
+                            and not re.search(r"没有|没戴|没穿|不戴|不穿|脱下|摘下|取下|忘带", part)
+                            for cue in APPEARANCE.findall(part.split(speaker, 1)[1])]
+                    card["appearance"] = "；".join(dict.fromkeys(cues))[:160]
+                hints[cast] = card
             choices = portraits.get(cast, [])
-            portrait = screen["speaker_portrait_id"] or (choices[0] if len(choices) == 1 else "portrait-" + (cast if len(cast) <= 55 else digest(cast)[:12]))
-            screen["speaker_portrait_id"] = portrait
-            hints.setdefault(portrait, dict(id=portrait, kind="portrait", parent_asset_id=cast,
-                                             title=f"{speaker} · 对白半身像", render_brief=f"{speaker}，自然的说话神态。"))
             if aid in hints and hints[aid]["kind"] == "cg":
                 refs = hints[aid].setdefault("character_ids", [])
                 if cast not in refs:
                     refs.append(cast)
+            if len(choices) > 1 and not screen["speaker_portrait_id"]:
+                continue
+            portrait = screen["speaker_portrait_id"] or (choices[0] if len(choices) == 1 else "portrait-" + (cast if len(cast) <= 55 else digest(cast)[:12]))
+            screen["speaker_portrait_id"] = portrait
+            hints.setdefault(portrait, dict(id=portrait, kind="portrait", parent_asset_id=cast,
+                                             title=f"{speaker} · 对白半身像", render_brief=f"{speaker}，自然的说话神态。"))
+    for hint in hints.values():
+        if mode == "author" and hint.get("kind") in ("character", "prop"):
+            for key in ("render_brief", "prompt_brief", "appearance", "composition_note", "negative_brief"):
+                hint.pop(key, None)
+        elif hint.get("kind") == "character":
+            detail = hint.get("appearance", "")
+            hint["render_brief"] = f"{hint['title']}，" + (f"造型线索：{detail}。仅取外形。" if detail else "") + "发型、五官、衣着和配饰跨视角一致。"
     return chapters, {k: normalize_asset(v) for k, v in hints.items() if k not in known}

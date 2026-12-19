@@ -25,8 +25,9 @@ TOOLS = [
                "openai/ui": {"entrypoints": [{"type": "thread"}, {"type": "global"}]}}},
     {"name": "inkstage_panel_action", "description": "仅供用户操作侧栏。",
      "inputSchema": {"type": "object", "properties": {
-         "action": {"type": "string", "enum": ["list", "browse", "choose", "resolve", "check", "refresh", "window", "draft", "pack", "release"]},
+         "action": {"type": "string", "enum": ["list", "browse", "choose", "resolve", "check", "refresh", "window", "folder", "draft", "pack", "release"]},
          "path": {"type": "string"}, "label": {"type": "string"}, "session_key": {"type": "string"},
+         "asset_mode": {"type": "string", "enum": ["author", "agent"]},
          "revision": {"type": "string"}, "text": {"type": "string"}},
          "required": ["action"], "additionalProperties": False},
      "_meta": {"ui": {"visibility": ["app"]}, "openai/visibility": "private"}},
@@ -85,7 +86,12 @@ class Sidebar:
             return {"released": True}
         with editing(ws.root, key):
             if action == "check":
-                return {"active": True}
+                return {"active": True, "revision": ws.compute_revision()}
+            if action == "folder":
+                from .folders import open_folder
+                from .production import PACK
+                open_folder(ws, "batch", PACK)
+                return {"opened": True}
             if action == "window":
                 from .desktop import open_desktop
                 if owner(ws.root).get("window"):
@@ -94,11 +100,11 @@ class Sidebar:
             if action not in ("refresh", "draft", "pack"):
                 raise ValueError("未知的侧栏操作")
             plan = prepare(ws, text=args.get("text") if action == "draft" else None,
-                           apply=action != "refresh", pack=action == "pack",
+                           asset_mode=args.get("asset_mode"), apply=action != "refresh", pack=action == "pack",
                            expected_revision=args.get("revision"))
             return dict(title=ws.config["title"], revision=plan["revision"],
                         chapters=len(plan["chapters"]), screens=sum(c["screens"] for c in plan["chapters"]),
-                        new_chapters=plan["new_chapters"], status=plan["status"],
+                        new_chapters=plan["new_chapters"], status=plan["status"], asset_mode=plan["asset_mode"],
                         render=plan["render"], decisions=plan["decisions"], waiting=plan["waiting"],
                         page=plan["handoff"]["page_path"] if plan["handoff"] else None)
 

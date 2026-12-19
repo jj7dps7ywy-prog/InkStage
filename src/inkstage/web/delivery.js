@@ -96,6 +96,7 @@ export function createDelivery(ui) {
       const rows = handoffExports.map(item =>
         '<div class="export-item">' +
         '<div class="between"><strong>' + esc(item.name) + '</strong>' +
+        '<button type="button" class="btn subtle" data-folder="' + esc(item.name) + '">文件位置</button>' +
         '<span class="pill">' + (item.asset_count || 0) + ' 项 · ' + (item.channel === "node" ? "节点参数" : "对话式") +
         (item.size_bytes != null ? ' · ' + fmtBytes(item.size_bytes) : '') + '</span></div>' +
         '<div class="row">' +
@@ -103,7 +104,8 @@ export function createDelivery(ui) {
         (item.intake_rel ? '<button type="button" class="btn subtle" data-open-intake="' + esc(item.intake_rel) + '">按单收件</button>' : '') +
         (item.intake_url ? '<a class="btn subtle" href="' + esc(item.intake_url) + '" target="_blank">intake.json</a>' : '') +
         (item.handoff_revision ?
-          '<button type="button" class="btn subtle" data-update-handoff="' + esc(item.name) + '">更新本包</button>' +
+          (item.production_key ? '<button type="button" class="btn subtle" data-auto-handoff>去自动编排</button>' :
+            '<button type="button" class="btn subtle" data-update-handoff="' + esc(item.name) + '">更新本包</button>') +
           '<button type="button" class="btn subtle danger" data-delete-handoff="' + esc(item.name) + '">删除</button>' : '') +
         '</div>' + (item.manage_error ? '<p class="muted-sm">仅可查看 · ' + esc(item.manage_error) + '</p>' : '') +
         '</div>'
@@ -124,6 +126,7 @@ export function createDelivery(ui) {
         const expanded = store.expandedExports.has(item.name);
         return '<div class="export-item">' +
           '<div class="between"><strong>' + esc(item.name) + '</strong>' +
+        '<button type="button" class="btn subtle" data-folder="' + esc(item.name) + '">文件位置</button>' +
           '<span class="pill selected">' + item.clip_count + ' 片段 · ' + item.seconds + 's</span></div>' +
           '<div class="row">' +
           (item.fcpxml_url ? '<a class="btn primary subtle" href="' + esc(item.fcpxml_url) + '" download>FCPXML</a>' : '') +
@@ -155,6 +158,7 @@ export function createDelivery(ui) {
       const renpyListHtml = renpyExports.map(item =>
         '<div class="export-item">' +
         '<div class="between"><strong>' + esc(item.name) + '</strong>' +
+        '<button type="button" class="btn subtle" data-folder="' + esc(item.name) + '">文件位置</button>' +
         '<span class="pill selected">' + item.screen_count + ' 幕 · ' + (item.chapters?.length || 1) + ' 章' + (item.managed_game_dir ? ' · 托管模式' : '') + '</span></div>' +
         (item.fallback_screens?.length ? '<span class="muted-sm" style="color:var(--warn)">含 ' + item.fallback_screens.length + ' 幕待配图占位</span>' : '<span class="muted-sm">全部正式定稿画面</span>') +
         '<div class="row">' +
@@ -191,6 +195,10 @@ export function createDelivery(ui) {
       bodyHtml +
       '</div>';
 
+    root.querySelectorAll("[data-folder]").forEach(btn => {
+      btn.onclick = () => apiPostJson("/api/open-folder?include_state=0",
+        {target:"batch",batch:btn.dataset.folder},{apply:false}).catch(err => toast(err.message,"error"));
+    });
     root.querySelectorAll("[data-exp-sec]").forEach(btn => {
       btn.onclick = () => {
         store.exportSection = btn.dataset.expSec;
@@ -202,6 +210,9 @@ export function createDelivery(ui) {
     renderHandoff();
     void pollHandoff();
     $("btn-export-new-handoff")?.addEventListener("click", () => openDrawer("handoff-builder"));
+    root.querySelectorAll("[data-auto-handoff]").forEach(btn => {
+      btn.onclick = () => openDrawer("production");
+    });
     root.querySelectorAll("[data-update-handoff]").forEach(btn => {
       btn.onclick = () => openDrawer("handoff-builder", { batchName: btn.dataset.updateHandoff });
     });

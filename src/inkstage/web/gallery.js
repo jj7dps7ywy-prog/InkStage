@@ -15,15 +15,22 @@ export function createGallery(ui) {
     openDrawer,
   } = ui;
 
-  function findSampleDialogueForAsset(assetId) {
-    for (const ch of store.state.chapters) {
-      for (const s of ch.screens) {
-        if (s.asset_id === assetId && s.text) {
-          return { speaker: s.speaker, text: s.text };
+  // Screen IDs can recur across chapters. Keep the full binding and prefer
+  // the caller's exact line over the first line that happens to share a CG.
+  let indexedChapters, uses;
+  function usesOf(id) {
+    if (indexedChapters !== store.state.chapters) {
+      indexedChapters = store.state.chapters;
+      uses = new Map();
+      for (const ch of indexedChapters) for (const s of ch.screens) {
+        for (const key of new Set([s.asset_id, s.speaker_portrait_id, ...s.overlay_ids])) {
+          if (!key) continue;
+          if (!uses.has(key)) uses.set(key, []);
+          uses.get(key).push({chapter:ch, screen:s});
         }
       }
     }
-    return { speaker: "实景预览", text: "对话框安全区实景叠字预览：确认关键人物表情、眼神与核心道具不会被下方文本面板遮挡。" };
+    return uses.get(id) || [];
   }
 
   function renderGallery() {
@@ -31,9 +38,18 @@ export function createGallery(ui) {
     const root = $("tab-root");
     const allAssets = st.assets;
     const filtered = filterAssetsByCategory(allAssets);
+    const assetNames = new Map(allAssets.map(a => [a.id,a.title]));
 
     const asset = filtered.find(a => a.id === store.assetId) ?? filtered[0] ?? null;
-    if (asset) store.assetId = asset.id;
+    if (asset && asset.id !== store.assetId) {
+      store.assetId = asset.id;
+      store.focusedCandId = null;
+    }
+    const links = asset ? usesOf(asset.id) : [];
+    const currentUse = links.findIndex(u => u.chapter.id === store.chapterId && u.screen.id === store.screenId);
+    const index = Math.max(0, currentUse);
+    const review = store.reviewBatch;
+    const at = review?.entries.findIndex(item => item.assetId === asset?.id && item.candidateId === store.focusedCandId) ?? -1;
 
     const catLabel = ASSET_CATEGORY_LABELS[store.assetCategory] || "全部资产";
     setContextTopbar(
@@ -56,7 +72,8 @@ export function createGallery(ui) {
         ? '<img loading="lazy" decoding="async" src="' + esc(image) + '" alt="">'
         : '<span>待图</span>';
       const visCount = a.candidates.filter(c => !c.archived).length;
-      return '<button type="button" class="screen-card" data-asset="' + esc(a.id) + '" data-keywords="' + esc([a.id, ...(a.tags || []), a.parent_asset_id].join(" ")) + '" data-pending="' + (a.active_stage !== "selected") + '" aria-pressed="' + (asset?.id === a.id) + '">' +
+      return '<button type="button" class="screen-card" data-asset="' + esc(a.id) + '" data-keywords="' + esc([a.id, ...(a.tags || []), a.parent_asset_id, ...usesOf(a.id).map(u => u.screen.id),
+          ...a.character_ids.map(id => assetNames.get(id)), assetNames.get(a.parent_asset_id)].join(" ")) + '" data-pending="' + (a.active_stage !== "selected") + '" aria-pressed="' + (asset?.id === a.id) + '">' +
         '<div class="thumb-mini">' + thumb + '</div>' +
         '<div class="screen-card-body">' +
         '<div class="screen-card-top"><span class="pill ' + esc(a.kind) + '">' + esc(KIND_LABELS[a.kind] || a.kind) + '</span>' +
@@ -91,7 +108,16 @@ export function createGallery(ui) {
       if (!canCompare && (gView === "split" || gView === "onion")) gView = "dialogue";
       if (!canAb && gView === "ab") gView = "dialogue";
       const boxRatioPct = Math.round((st.project.dialogue_box_ratio ?? 0.25) * 100);
-      const sampleLine = findSampleDialogueForAsset(asset.id);
+      const sampleLine = links[index]?.screen || {speaker:"实景预览",text:"检查关键表情和道具是否被对白遮挡。"};
+      const batches = st.exports.filter(b => b.kind === "handoff" && b.page_url && Array.isArray(b.asset_ids) && b.asset_ids.includes(asset.id));
+      const batch = batches.find(b => b.intake_rel === review?.path) || batches[0];
+      const navigation = links.length ? '<div class="row">' +
+        (links.length > 1 ? '<select id="use-screen" class="use-select" aria-label="选择使用这张图的分镜">' +
+          links.map(({chapter,screen},i) => '<option value="'+i+'"'+(i===index?' selected':'')+'>' +
+            esc((st.chapters.length>1 ? chapter.title+" · " : "")+screen.id+"　"+(screen.speaker?screen.speaker+"　":"")+
+            (screen.text || "过场").slice(0,32))+'</option>').join("") + '</select>' : "") +
+        '<button type="button" class="btn subtle" id="go-to-screen">'+(currentUse===index?"回到":"查看")+
+          '分镜 '+esc(links[index].screen.id)+'</button></div>' : "";
       const canBlender = Boolean(st.bridges.blender.available && asset.blender);
 
       let stageBody = "";
@@ -101,7 +127,7 @@ export function createGallery(ui) {
         stageBody = '<img src="' + esc(mediaPathUrl(identity.path)) + '" alt="人设参考">' +
           '<div class="vn-hud-top"><span class="hud-chip">人设参考 · 对白半身像待画</span></div>';
       } else if (!previewUrl) {
-        stageBody = '<div class="empty-stage"><div><strong>当前资产尚无图片</strong><p class="muted-sm" style="color:#a59cb5;margin-top:.3rem">复制下方提示词到任意生图工具，成图后直接拖进画廊或收件箱即可</p></div></div>';
+        stageBody = '<div class="empty-stage"><div><strong>当前资产尚无图片</strong><p class="muted-sm" style="color:#a59cb5;margin-top:.3rem">将图片拖入下方候选区，或从收件箱按编号归位。</p></div></div>';
       } else if (gView === "ab" && canAb) {
         ({ stageBody, stageControls } = buildAbStageMarkup({
           focused, targets: abTargets, selectedKey: store.abTargetKey, splitPos: store.splitPos, esc,
@@ -224,6 +250,12 @@ export function createGallery(ui) {
       }
 
       mainHtml =
+        (at < 0 ? "" : '<div class="between review-nav"><div class="row">' +
+          '<button type="button" class="btn subtle" id="review-inbox">返回收件箱</button>' +
+          '<span class="muted-sm">本批 '+(at+1)+' / '+review.entries.length+'</span></div>' +
+          (review.entries.length>1 ? '<div class="row"><button type="button" class="btn subtle" id="review-prev" title="方向键 ←"'+
+          (at===0?" disabled":"")+'>上一张</button><button type="button" class="btn subtle" id="review-next" title="方向键 →"'+
+          (at===review.entries.length-1?" disabled":"")+'>下一张</button></div>' : "")+'</div>') +
         // 1. 聚焦大画布卡
         '<div class="card stack">' +
         '<div class="between">' +
@@ -234,6 +266,7 @@ export function createGallery(ui) {
         (asset.appearance ? '<p class="muted-sm" style="margin-top:.22rem">' + esc(asset.appearance) + '</p>' : '') +
         '</div>' +
         '<div class="row">' +
+        (batch ? '<a class="btn subtle" href="'+esc(batch.page_url+"#"+asset.id)+'" title="'+esc(batch.name)+'" target="_blank" rel="noopener">本张交接页 ↗</a>' : '') +
         (canBlender ? '<button type="button" class="btn render subtle" id="btn-blender-asset">Blender 渲染白模</button>' : '') +
         (cp.waiting_for ? '<span class="pill base_ref">待采用母图 ' + esc(cp.waiting_for) + '</span>' : '') +
         (asset.kind === "portrait" ? '<button type="button" class="btn subtle" id="btn-send-portrait">交接这张半身像</button>' : '') +
@@ -257,6 +290,7 @@ export function createGallery(ui) {
           '</div>' : '') +
         '</div>' +
 
+        navigation +
         '<div class="vn-stage">' + stageBody + '</div>' +
         (asset.kind === "portrait" && previewUrl ? '<div class="row">' +
           '<div class="vn-side-portrait"><img src="' + esc(previewUrl) + '" alt="对白框缩略预览"></div>' +
@@ -288,6 +322,7 @@ export function createGallery(ui) {
         '</div>' +
 
         // 3. 折叠式提示词工作匣（默认简约收拢，一行直复制，点开全编辑）
+        (cp.author_supplied ? '<p class="muted-sm">作者自备 · ' + (asset.kind === "character" ? "一张正侧背全身设定图即可，动作和状态留给分镜。" : "请导入物品参考图。") + '</p>' :
         '<details class="disclosure-card" id="prompt-workbox"' + (store.promptDrawerOpen ? " open" : "") + '>' +
         '<summary class="disclosure-head">' +
         '<div class="row">' +
@@ -309,7 +344,7 @@ export function createGallery(ui) {
         '</div></div>' +
         '<div class="prompt-box">' + promptPanelBody + '</div>' +
         (refsHtml ? '<div><p class="muted-sm" style="margin-bottom:.42rem">关联参考底图：</p><div class="ref-strip">' + refsHtml + '</div></div>' : '') +
-        '</div></details>';
+        '</div></details>');
 
       // Stash quick copy string on element after mount
       mainHtml += '<input type="hidden" id="quick-copy-buf" value="' + esc(quickCopyText) + '">';
@@ -322,6 +357,7 @@ export function createGallery(ui) {
       onSelect: id => {
         store.assetId = id;
         store.focusedCandId = null;
+        store.reviewBatch = null;
         renderGallery();
         requestAnimationFrame(() => syncSegmentedLiquidPills($("tab-root"), { animate: false }));
       },
@@ -339,6 +375,23 @@ export function createGallery(ui) {
       };
     });
     if (!asset) return;
+
+    const visit = i => {
+      const link = links[i];
+      if (link) ui.showScreen(link.chapter.id, link.screen.id);
+    };
+    $("use-screen")?.addEventListener("change", e => visit(Number(e.target.value)));
+    $("go-to-screen")?.addEventListener("click", () => visit(index));
+    $("review-inbox")?.addEventListener("click", () => {
+      store.intakeManifestPath = review.path;
+      openDrawer("inbox");
+    });
+    const step = delta => {
+      const next = review.entries[at + delta];
+      if (next) ui.showAsset(next.assetId, next.candidateId, review);
+    };
+    $("review-prev")?.addEventListener("click", () => step(-1));
+    $("review-next")?.addEventListener("click", () => step(1));
 
     $("btn-quick-copy-prompt")?.addEventListener("click", e => {
       e.preventDefault();
@@ -405,8 +458,10 @@ export function createGallery(ui) {
 
     const adoptCandidate = async cid => {
       try {
-        await apiPostJson("/api/assets/" + encodeURIComponent(asset.id) + "/select", { candidate_id: cid, expected_revision: asset.edit_revision });
-        store.focusedCandId = cid;
+        const result = await apiPostJson("/api/assets/" + encodeURIComponent(asset.id) + "/select",
+          { candidate_id: cid, expected_revision: asset.edit_revision }, {apply:false});
+        if (store.tab === "gallery" && store.assetId === asset.id) store.focusedCandId = cid;
+        applyState(result.state);
         toast("已将 " + cid + " 设为当前采用图，故事板已同步更新");
       } catch (err) { toast(err.message, "error"); }
     };

@@ -94,22 +94,34 @@ function picker(r){
 function queue(p){
  state.textContent="本会话编辑中";
  const text=root.querySelector("textarea")?.value||"";
+ const previous=root.querySelector("#asset-mode");
+ const mode=previous && previous.value!==previous.dataset.saved ? previous.value : "";
  const open=new Set([...root.querySelectorAll("details[open]")].map(d=>d.id));
  revision=p.revision;
  root.innerHTML='<h1>'+esc(p.title)+'</h1><p>'+esc(nick)+'　'+p.chapters+' 章 · '+p.screens+' 幕'+
-   (p.new_chapters?" · 新编 "+p.new_chapters+" 章":"")+'</p>'+
+   (p.new_chapters?(p.status==="preview"?" · 预览新增 ":" · 新编 ")+p.new_chapters+" 章":"")+'</p>'+
  '<div class="row"><button class="primary" data-action="window">打开离线工作台</button><button data-action="refresh">刷新</button></div>'+
  '<details id="draft"><summary>自动编排</summary><label>输入故事，或留空使用项目原稿<textarea></textarea></label>'+
- '<button data-action="draft">保存新增分镜</button></details>'+
- (p.status==="receive"?"<p>收件箱有回图，请先在工作台核对。</p>":p.render.length?'<button data-action="pack">生成待渲染包</button>':"")+
- (p.page?'<p>'+esc(p.page)+'</p>':"")+
- [["render","待渲染"],["decisions","待决定"],["waiting","等参考图"]].map(([k,title])=>
+ '<label>人设和物品<select id="asset-mode"><option value="" disabled>请选择分工</option><option value="author">我自己准备</option><option value="agent">Agent 补全外形提示词</option></select></label>'+
+ '<small>只需正侧背多视图，动作放在分镜。不会自动生图。</small>'+
+ '<button data-action="draft">保存分工与新增分镜</button></details>'+
+ (p.status==="receive"?"<p>收件箱有回图，请先在工作台核对。</p>":p.render.length&&!p.page?
+   '<button data-action="pack">'+(p.status==="preview"?"保存新增分镜并":"")+'生成交接包</button>':"")+
+ (p.page?'<button data-action="folder">打开交接包目录</button><details id="package"><summary>交接包已就绪 · 查看位置</summary><p>'+esc(p.page)+'</p></details>':"")+
+ (p.status==="review"?"<p>画面已就绪，可在故事板排演。</p>":"")+
+ [["render",p.status==="supply"?"待作者提供":"待交接"],["decisions","待决定"],["waiting","等参考图"]].filter(([k])=>p[k].length).map(([k,title])=>
  '<details id="'+k+'"><summary>'+title+' · '+p[k].length+'</summary><ul>'+
  (p[k].map(t=>'<li>'+esc(t.title)+'<small>'+esc([t.screen_id,t.requires?.join("、")].filter(Boolean).join(" · "))+'</small></li>').join("")||'<li>暂无任务</li>')+'</ul></details>').join("")+
  '<button data-action="release">释放并切换作品</button>';
- root.querySelector("textarea").value=text;
- if(p.status==="needs_story")open.add("draft");else if(!open.size)open.add("render");
- for(const id of open)document.getElementById(id).open=true;
+ const field=root.querySelector("textarea"), pack=root.querySelector('[data-action="pack"]');
+ root.querySelector("#asset-mode").dataset.saved=p.asset_mode||"";
+ root.querySelector("#asset-mode").value=mode||p.asset_mode||"";
+ field.value=text;
+ field.oninput=()=>{if(pack)pack.hidden=!!field.value.trim()};
+ field.oninput();
+ if(p.status==="needs_story"||p.status==="needs_asset_mode"||text)open.add("draft");
+ else if(![...open].some(id=>document.getElementById(id)))open.add(p.decisions.length?"decisions":p.render.length?"render":"waiting");
+ for(const id of open){const group=document.getElementById(id);if(group)group.open=true}
 }
 async function select(resolve){
  const r=await action(resolve?"resolve":"choose",{path:picked,label:nick,revision:conflict?.revision});
@@ -121,10 +133,19 @@ async function select(resolve){
  }
  key=r.key;nick=r.label;context();queue(await action("refresh"));
  clearInterval(timer);
+ let checking=false;
  timer=setInterval(async()=>{
-   if(!key||root.inert)return;
-   const prior=key;
-   try{await action("check")}catch(e){if(key===prior)lost(e)}
+   if(!key||root.inert||checking)return;
+   const prior=key,field=root.querySelector("textarea"),before=revision;
+   const quiet=()=>key===prior&&!root.inert&&field?.isConnected&&!field.value&&document.activeElement!==field&&before===revision;
+   checking=true;
+   try{
+     const status=await action("check");
+     if(status.revision!==before&&quiet()){
+       const plan=await action("refresh");
+       if(quiet())queue(plan);
+     }
+   }catch(e){if(key===prior)lost(e)}finally{checking=false}
  },4000);
 }
 function lost(e){
@@ -145,17 +166,20 @@ root.onclick=async e=>{
   else if(a==="release"){
     if(root.querySelector("textarea")?.value&&!await inkConfirm("这里输入的故事还没有保存。","释放编辑权？","放弃并释放","继续编辑",true))return;
     await action(a);key="";nick="";clearInterval(timer);context();picker(await action("list"));
-  }else if(a==="window"){await action(a);notice.textContent="正在打开本机编辑窗口。"}
+  }else if(a==="folder"){await action(a)}
+  else if(a==="window"){await action(a);notice.textContent="正在打开本机编辑窗口。"}
   else{
     const input=root.querySelector("textarea");
-    const p=await action(a,a==="refresh"?{}:{revision,...(a==="draft"&&input.value.trim()?{text:input.value}:{})});
+    const mode=root.querySelector("#asset-mode").value;
+    if(a==="draft"&&!mode){notice.textContent="请先选择人设与物品的分工。";return}
+    const p=await action(a,a==="refresh"?{}:{revision,...(mode?{asset_mode:mode}:{}),...(a==="draft"&&input.value.trim()?{text:input.value}:{})});
     if(a==="draft"&&p.new_chapters)input.value="";
     queue(p);
   }
  }catch(err){lost(err)}finally{root.inert=false}
 };
 (async()=>{
- await rpc("ui/initialize",{appInfo:{name:"Inkstage",version:"0.2.0"},appCapabilities:{},protocolVersion:"2026-01-26"});
+ await rpc("ui/initialize",{appInfo:{name:"Inkstage",version:"0.3.0"},appCapabilities:{},protocolVersion:"2026-01-26"});
  send("ui/notifications/initialized",{});
  picker(await action("list"));
 })().catch(e=>{state.textContent="未连接";lost(e)});

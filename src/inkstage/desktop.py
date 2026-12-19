@@ -10,7 +10,8 @@ import subprocess
 import sys
 import tempfile
 import traceback
-from urllib.parse import urlsplit
+from types import SimpleNamespace
+from urllib.parse import unquote, urlsplit
 
 from .server import InkstageRequestHandler, MAX_JSON_BYTES, MAX_UPLOAD_BYTES, WorkbenchSession
 from .workspace import Workspace
@@ -63,6 +64,56 @@ class DesktopRequest(InkstageRequestHandler):
     def _send_file(self, target, start, length):
         # Paths never cross into the document. The host streams media with delete sharing.
         self.result.update(file=str(target), offset=start)
+
+
+class RehearsalRequest(DesktopRequest):
+    """Detached viewer. No editor routes, arbitrary project files, or mutations."""
+
+    def do_POST(self):
+        self.send_error(405)
+
+    def do_GET(self):
+        from .ownership import verify
+        from .rehearsal import AUDIO, IMAGE_EXTENSIONS, media_link
+        root = self.server.workspace.root
+        verify(root)
+        if self.path == "/api/rehearsal":
+            self._send_json(200, {"ok": True, "plan": self.server.plan})
+            return
+        if self.path == "/api/rehearsal/status":
+            self._send_json(200, {"ok": True})
+            return
+        if self.path == "/":
+            self.path = "/web/rehearsal.html"
+        elif self.path in self.server.allowed:
+            rel = unquote(urlsplit(self.path).path.removeprefix("/media/"))
+            if self.path != media_link(root, rel, AUDIO | IMAGE_EXTENSIONS):
+                self.send_error(409, "文件已变化，请重新打开排演")
+                return
+        elif self.path not in {
+            "/web/rehearsal.js", "/web/rehearsal_model.js", "/web/rehearsal.css", "/web/app.css",
+            "/web/surface.js", "/web/workbench.css", "/web/theme-ios.css",
+        }:
+            self.send_error(404)
+            return
+        super().do_GET()
+
+
+def serve_rehearsal(root, plan, incoming, outgoing):
+    from .rehearsal import media_allowlist
+    session = SimpleNamespace(workspace=SimpleNamespace(root=root), plan=plan,
+                              allowed=set(media_allowlist(plan)))
+
+    def handle(msg, body):
+        req = RehearsalRequest(session, msg, body)
+        return req.result, req.wfile.getvalue()
+
+    _exchange(incoming, outgoing, handle)
+
+
+def run_rehearsal(root, plan):
+    run_host(plan["project"] + " · 只读排演",
+             lambda incoming, outgoing: serve_rehearsal(root, plan, incoming, outgoing))
 
 
 def serve_window(ws, incoming, outgoing, key=""):

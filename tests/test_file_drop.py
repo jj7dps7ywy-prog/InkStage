@@ -59,10 +59,10 @@ class DropTest(unittest.TestCase):
         self.post({"filename": "fake.png", "target": "inbox"}, b"not an image", 422)
         self.assertFalse(list(self.ws.root.glob(".upload-*")))
         self.assertEqual(story.read_bytes(), self.ws.path("manuscript/story.txt").read_bytes())
-        self.assertEqual(self.post({})["production"]["new_chapters"], 1)
+        self.assertEqual(self.post({"asset_mode":"agent"})["production"]["new_chapters"], 1)
 
     def test_per_task_copy_checks_real_format_and_stale_manifest(self):
-        plan = self.post({"text": "A lighthouse at dusk.", "apply": True, "pack": True})["production"]
+        plan = self.post({"asset_mode":"agent", "text": "A lighthouse at dusk.", "apply": True, "pack": True})["production"]
         pack = plan["handoff"]
         aid = plan["render"][0]["asset_id"]
         meta = dict(filename="desktop.jpg", target="handoff", batch=pack["name"], asset_id=aid,

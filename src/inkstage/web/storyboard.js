@@ -1,6 +1,7 @@
 import { syncSegmentedLiquidPills } from "/web/liquid_motion.js";
 import { mountFileDrop } from "/web/file_drop.js";
 import { mountEditor } from "/web/editor_rail.js";
+import { openRehearsal } from "/web/rehearsal.js";
 
 /* =========================================================
  * TAB 1: 剧本与故事板（慢节奏实景舞台 + 渐进折叠编辑）
@@ -158,6 +159,7 @@ export function createStoryboard(ui) {
     let scrIdx = screens.findIndex(s => s.id === store.screenId);
     if (scrIdx < 0) scrIdx = 0;
     const scr = screens[scrIdx] ?? null;
+    store.screenId = scr?.id ?? null;
     const draftKey = scr && (ch.id + ":" + scr.id);
     const draft = store.screenDrafts.get(draftKey);
     const edit = draft ? { ...scr, ...draft.changes } : scr;
@@ -190,7 +192,7 @@ export function createStoryboard(ui) {
       }
       const previewText = (item.speaker ? "【" + item.speaker + "】" : "") + (item.text || "（空白台词）");
       railParts.push(
-        '<button type="button" class="screen-card" data-screen="' + esc(item.id) + '" data-keywords="' + esc([item.asset_id, item.asset_title, item.tension_note].join(" ")) + '" data-pending="' + !item.visual_ready + '" aria-pressed="' + (scr?.id === item.id) + '">' +
+        '<button type="button" class="screen-card" data-screen="' + esc(item.id) + '" data-keywords="' + esc([item.asset_id, item.asset_title, item.speaker_portrait_id, item.speaker_portrait_title, ...item.overlay_ids, item.tension_note].join(" ")) + '" data-pending="' + !item.visual_ready + '" aria-pressed="' + (scr?.id === item.id) + '">' +
         thumb +
         '<div class="screen-card-body">' +
         '<div class="screen-card-top"><span class="screen-card-id"><span class="draft-marker"' +
@@ -285,7 +287,7 @@ export function createStoryboard(ui) {
         '<span class="pill ' + esc(scr.visual_stage) + '">' + esc(scr.trialLabel || STAGE_LABELS[scr.visual_stage]) + '</span>' +
         (missingOverlays.length ? '<span class="pill empty">待补图层 · ' + esc(missingOverlays.join("、")) + '</span>' : '') +
         (scr.transition && scr.transition !== "cut" ? '<span class="pill interlude">' + esc(TRANSITION_LABELS[scr.transition] || scr.transition) + '</span>' : '') +
-        (scr.speaker_portrait_id ? '<span class="pill character">' + (scr.trialPortrait ? '小像试放 · ' : scr.speaker_portrait_url ? '对白半身像 · ' : '小像待画 · ') + esc(scr.speaker_portrait_title || scr.speaker_portrait_id) + '</span>' : '') +
+        (scr.speaker_portrait_id ? '<button type="button" id="btn-jump-portrait" class="pill character" title="在画廊查看对白小像">' + (scr.trialPortrait ? '小像试放 · ' : scr.speaker_portrait_url ? '对白半身像 · ' : '小像待画 · ') + esc(scr.speaker_portrait_title || scr.speaker_portrait_id) + ' ↗</button>' : '') +
         (scr.sfx ? '<span class="pill">音效</span>' : '') +
         '</div>' +
         '<div class="row">' +
@@ -296,7 +298,8 @@ export function createStoryboard(ui) {
             ).join("") +
             '</div>'
           : '') +
-        (scr.asset_id ? '<button type="button" class="btn primary subtle" id="btn-jump-asset">关联资产</button>' : '') +
+        '<button type="button" class="btn primary" id="btn-rehearse" title="只读排演本章，试换一幕并连看前后">从这句排演</button>' +
+        (scr.asset_id ? '<button type="button" class="btn subtle" id="btn-jump-asset">关联资产</button>' : '') +
         '</div></div>' +
 
         '<div class="vn-stage' + (store.trial && scr.image_url && ["gradient","classic"].includes(store.dialogueStyle) ? ' trial-stage' : '') + '">' +
@@ -469,6 +472,15 @@ export function createStoryboard(ui) {
     };
 
     if (scr) {
+      $("btn-rehearse").onclick = () => {
+        stopStage();
+        openRehearsal({
+          load: async selection => (await ui.apiPostJson("/api/rehearsal", {
+            chapter: ch.id, screen: scr.id, selection,
+          }, { apply: false })).plan,
+          drafts: screens.some(s => store.screenDrafts.has(ch.id + ":" + s.id)),
+        });
+      };
       for (const [id, url, player] of [["play-music", scr.bgm_url, musicPlayer], ["play-voice", scr.voice_url, voicePlayer]]) {
         const control = $(id);
         if (!control) continue;
@@ -488,16 +500,8 @@ export function createStoryboard(ui) {
           requestAnimationFrame(() => syncSegmentedLiquidPills($("tab-root"), { animate: true }));
         };
       });
-      $("btn-jump-asset")?.addEventListener("click", () => {
-        const target = st.assets.find(a => a.id === scr.asset_id);
-        store.assetId = scr.asset_id;
-        store.assetCategory = target ? assetCategoryOf(target.kind) : "all";
-        store.sceneSubFilter = "all";
-        store.focusedCandId = null;
-        store.tab = "gallery";
-        ensureGroupOpenForTab("gallery");
-        renderAll({ animateNav: true });
-      });
+      $("btn-jump-asset")?.addEventListener("click", () => ui.showAsset(scr.asset_id));
+      $("btn-jump-portrait")?.addEventListener("click", () => ui.showAsset(scr.speaker_portrait_id));
       $("btn-scr-prev").onclick = () => {
         if (scrIdx > 0) navigateScreen(screens[scrIdx - 1].id, { triggerTransition: false, playSfx: false });
       };

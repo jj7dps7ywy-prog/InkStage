@@ -93,6 +93,7 @@ const store = {
   promptDrawerOpen: false,
   abTargetKey: null,
   intakeReport: null,
+  reviewBatch: null,
   intakeManifestPath: "",
   splitPos: 50,
   onionOpacity: 50,
@@ -255,6 +256,15 @@ function applyState(nextState) {
       if (!batch) store.intakeManifestPath = "";
     }
   }
+  const review = store.reviewBatch;
+  if (review && !nextState.exports.some(e => e.intake_rel === review.path && e.handoff_revision === review.revision)) {
+    store.reviewBatch = null;
+  }
+  if (store.reviewBatch) {
+    const available = new Set(nextState.assets.flatMap(a => a.candidates.filter(c => c.url && !c.archived)
+      .map(c => a.id + "/" + c.id)));
+    review.entries = review.entries.filter(item => available.has(item.assetId + "/" + item.candidateId));
+  }
   store.state = nextState;
   store.pendingSync = false;
 
@@ -301,7 +311,9 @@ function updateSyncPill(mode, label) {
 async function pollRevision() {
   if (!store.state || store.busy || store.polling || document.hidden) return;
   const before = store.state;
-  const canSync = () => store.state === before && !store.drawer && !store.busy && !isUserTyping();
+  const load = store.drawerLoad;
+  const canSync = () => store.state === before && load === store.drawerLoad && !store.busy && !isUserTyping()
+    && !document.querySelector("dialog[open]") && canRefreshDrawer();
   store.polling = true;
   try {
     const res = await apiGet("/api/revision");
@@ -311,6 +323,7 @@ async function pollRevision() {
         const fresh = await apiGet("/api/state");
         if (canSync()) {
           applyState(fresh.state);
+          if (store.drawer) await refreshDrawer();
           return;
         }
       }
@@ -442,14 +455,43 @@ function renderAll({ animateNav = true } = {}) {
   requestAnimationFrame(() => syncSegmentedLiquidPills($("tab-root"), { animate: true }));
 }
 
+// Candidate IDs are only unique within an asset. Always move the pair together.
+function showAsset(id, candidateId = null, review = null) {
+  const asset = store.state.assets.find(a => a.id === id);
+  if (!asset || (candidateId && !asset.candidates.some(c => c.id === candidateId && c.url && !c.archived))) {
+    toast("找不到这张图，请重新核对。", "error");
+    return;
+  }
+  if (store.drawer) closeDrawer();
+  store.tab = "gallery";
+  store.assetCategory = assetCategoryOf(asset.kind);
+  store.sceneSubFilter = "all";
+  store.assetId = id;
+  store.focusedCandId = candidateId;
+  store.reviewBatch = review;
+  ensureGroupOpenForTab(store.tab);
+  renderAll();
+}
+
+function showScreen(chapterId, screenId) {
+  const chapter = store.state.chapters.find(c => c.id === chapterId);
+  if (!chapter?.screens.some(s => s.id === screenId)) return toast("分镜已变更，请刷新。","error");
+  if (store.drawer) closeDrawer();
+  store.tab = "storyboard";
+  store.chapterId = chapterId;
+  store.screenId = screenId;
+  ensureGroupOpenForTab(store.tab);
+  renderAll();
+}
+
 const ui = {
   applyThemePreference, KIND_LABELS, ASSET_CATEGORY_LABELS, STAGE_LABELS, TRANSITION_LABELS, SCENE_KINDS,
   store, $, esc, mediaPathUrl, fmtBytes, toast,
   downloadJson, copyClipboard, apiGet, apiPostJson, apiPostBinary, assetCategoryOf,
   filterAssetsByCategory, applyState, updateSyncPill, setMobileMenu, ensureGroupOpenForTab, setContextTopbar,
-  renderAll,
+  renderAll, showAsset, showScreen,
 };
-const { openDrawer, dismissDrawer, hasDrawerDraft } = createDrawers(ui);
+const { openDrawer, closeDrawer, dismissDrawer, hasDrawerDraft, canRefreshDrawer, refreshDrawer } = createDrawers(ui);
 ui.openDrawer = openDrawer;
 const { renderStoryboard, stopStage } = createStoryboard(ui);
 const { renderGallery } = createGallery(ui);
@@ -482,6 +524,7 @@ function bindGlobalChrome() {
     btn.onclick = () => {
       store.tab = btn.dataset.tab;
       if (btn.dataset.assetCat) {
+        store.reviewBatch = null;
         store.assetCategory = btn.dataset.assetCat;
         store.sceneSubFilter = "all";
         store.focusedCandId = null;
@@ -511,7 +554,10 @@ function bindGlobalChrome() {
     if (folder === "manuscript") store.selectedManuscript = names[0];
     openDrawer(drawer, drawer === "production" && names.length === 1 ? {source:names[0]} : null);
   }));
-  $("btn-open-inbox").onclick = () => openDrawer("inbox");
+  $("btn-open-inbox").onclick = () => {
+    store.intakeManifestPath = "";
+    openDrawer("inbox");
+  };
   $("btn-open-directive")?.addEventListener("click", () => openDrawer("directive"));
   $("btn-nav-handoff").onclick = () => openDrawer("handoff-builder");
   $("btn-prepare").onclick = () => openDrawer("production");
@@ -574,6 +620,10 @@ function bindGlobalChrome() {
       e.preventDefault();
       $("rail-search").focus();
       return;
+    }
+    if (store.tab === "gallery" && !e.shiftKey && !e.target.closest("input,select,textarea,[contenteditable=true]")) {
+      if (e.key === "ArrowLeft") $("review-prev")?.click();
+      if (e.key === "ArrowRight") $("review-next")?.click();
     }
     if (store.tab !== "storyboard") return;
     if (e.key.toLowerCase() === "h") {

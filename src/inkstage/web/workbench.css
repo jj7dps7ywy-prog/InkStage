@@ -45,6 +45,31 @@ html[data-theme] .btn { min-height: 34px; }
 .production button.production-row { cursor:pointer; }
 .production button.production-row:is(:hover,:focus-visible) { background:var(--accent-wash); }
 .production #story-source { overflow-wrap:anywhere; }
+.production details[open] > summary { padding-bottom:.45rem; }
+.production #story-input .between { margin-top:.5rem; }
+.production #production-result { gap:.65rem; }
+.production #production-result .row:empty { display:none; }
+.production #production-result details > div { max-height:40vh; overflow:auto; scrollbar-width:thin; }
+.production .production-row strong { white-space:pre-wrap; }
+.drawer-body .intake-box { min-width:0; grid-template-columns:minmax(0,1fr); }
+.intake-report { overflow-wrap:anywhere; }
+.match-scroll { max-height:32vh; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; }
+.match-row { display:grid; grid-template-columns:4rem minmax(0,1fr) auto; gap:.65rem; align-items:center; padding:.48rem 0; }
+.match-row + .match-row { border-top:1px solid var(--line); }
+.match-row img { width:100%; height:2.8rem; display:block; border-radius:6px; object-fit:contain; background:var(--surface); }
+.match-row .btn { padding-inline:.48rem; }
+.match-list .between { padding:.3rem 0; }
+.review-nav { background:var(--accent-wash); border-radius:10px; padding:.45rem .65rem; }
+.use-select { width:auto; max-width:min(40vw,19rem); font-size:.85rem; }
+@media(max-width:600px) {
+  .match-row { grid-template-columns:3rem minmax(0,1fr) auto; gap:.35rem; }
+  .use-select { max-width:100%; }
+}
+.intake-report summary, .inbox-manual summary { padding:.45rem 0; cursor:pointer; font-weight:600; }
+.intake-report details > div { max-height:28vh; overflow:auto; }
+.inbox-manual { padding-top:.5rem; }
+.inbox-manual summary { margin-bottom:.45rem; }
+.inbox-manual .inbox-card { overflow-wrap:anywhere; }
 .drawer-body .inbox-card:has(input:checked) { background: var(--accent-wash); border-color: var(--accent-line); }
 .stack .film-progress { min-width: 0; overflow: hidden; }
 .film-progress i { min-width: 0; }

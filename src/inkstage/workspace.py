@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
+import stat as file_stat
 from functools import wraps
 from stat import S_ISREG
 from datetime import datetime, timezone
@@ -30,6 +32,12 @@ STANDARD_DIRS = (
 
 class WorkspaceConflict(ValueError):
     """An edit would overwrite a newer version of the same data."""
+
+
+def manuscript_order(path: Path):
+    """Use the same deterministic natural order for reading and preparing a book."""
+    parts = re.split(r"([0-9]+)", path.name.casefold())
+    return tuple(int(part) if i % 2 else part for i, part in enumerate(parts)), path.name
 
 
 def edit_revision(record: dict[str, Any]) -> str:
@@ -171,15 +179,18 @@ class Workspace:
     def list_manuscripts(self) -> list[dict[str, Any]]:
         folder = self.root / "manuscript"
         items: list[dict[str, Any]] = []
-        if not folder.is_dir():
+        if not folder.is_dir() or folder.resolve() != folder:
             return items
-        for entry in sorted(folder.iterdir(), key=lambda p: p.name):
+        for entry in sorted(folder.iterdir(), key=manuscript_order):
             if entry.name.startswith(".") or not entry.is_file():
                 continue
-            if entry.suffix.lower() not in {".md", ".txt"}:
+            if entry.suffix.lower() not in {".md", ".txt"} or entry.resolve() != entry:
                 continue
-            text = entry.read_text(encoding="utf-8", errors="replace")
-            stat = entry.stat()
+            try:
+                text = entry.read_text(encoding="utf-8-sig", errors="replace")
+                stat = entry.stat()
+            except OSError:
+                continue  # The file may have been renamed while the list was loading.
             items.append({
                 "name": entry.name,
                 "path": self.rel(entry),
@@ -191,10 +202,15 @@ class Workspace:
         return items
 
     def read_manuscript(self, name: str) -> str:
-        target = safe_inside(self.root / "manuscript", name)
+        folder = self.root / "manuscript"
+        if folder.resolve() != folder or not name or Path(name).name != name or Path(name).suffix.lower() not in {".md", ".txt"}:
+            raise FileNotFoundError("请指定原稿目录内的文本文件")
+        target = safe_inside(folder, name)
+        if target != folder / name:
+            raise FileNotFoundError("原稿不能指向其他位置")
         if any(p.startswith(".") for p in target.relative_to(self.root / "manuscript").parts) or not target.is_file():
             raise FileNotFoundError(f"找不到小说原文文件：{name}")
-        return target.read_text(encoding="utf-8")
+        return target.read_text(encoding="utf-8-sig")
 
     def write_manuscript(self, name: str, content: str, *, replace: bool = False) -> Path:
         clean_name = Path(name).name
@@ -270,7 +286,33 @@ class Workspace:
                     asset_digest.update(row)
 
         track(PROJECT_FILENAME, self.config_path.stat())
-        for folder in ("manuscript", "scenes", "videos", "inbox", "audio", "assets", "exports"):
+        def audio_tree(directory: Path, prefix: str) -> None:
+            # Ambience and voice tracks are commonly grouped into subdirectories.
+            # Observe file metadata only and never descend through junctions.
+            try:
+                with os.scandir(directory) as scan:
+                    entries = sorted(scan, key=lambda item: item.name)
+            except OSError:
+                return
+            for entry in entries:
+                if entry.name.startswith("."):
+                    continue
+                try:
+                    info = entry.stat(follow_symlinks=False)
+                except OSError:
+                    continue
+                if getattr(info, "st_file_attributes", 0) & file_stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                    continue
+                rel = f"{prefix}/{entry.name}"
+                if file_stat.S_ISDIR(info.st_mode):
+                    audio_tree(Path(entry.path), rel)
+                elif os.path.splitext(entry.name)[1].lower() in AUDIO_EXTENSIONS:
+                    track(rel, info)
+
+        audio = self.root / "audio"
+        if audio.resolve() == audio:
+            audio_tree(audio, "audio")
+        for folder in ("manuscript", "scenes", "videos", "inbox", "assets", "exports"):
             try:
                 with os.scandir(self.root / folder) as scan:
                     entries = sorted(scan, key=lambda entry: entry.name)

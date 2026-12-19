@@ -28,6 +28,7 @@ class PromptComposer:
         self.story_mgr = StoryboardManager(workspace)
         self.inventory = inventory
         self._resolved_refs: dict[str, tuple[str | None, str]] = {}
+        self._notes_by_asset: dict[str, list[str]] | None = None
         self.assets = {a["id"]: a for a in inventory["assets"]} if inventory is not None else None
         self.videos = {v["id"]: v for v in inventory["videos"]} if inventory is not None else None
 
@@ -57,15 +58,20 @@ class PromptComposer:
         return f"{frac.numerator}:{frac.denominator}"
 
     def _find_screen_tensions(self, asset_id: str) -> list[str]:
-        notes: list[str] = []
+        if self._notes_by_asset is not None:
+            return self._notes_by_asset.get(asset_id, [])
         chapters = self.inventory["chapters"] if self.inventory is not None else self.story_mgr.list_chapters()
+        grouped: dict[str, dict[str, None]] = {}
         for ch in chapters:
             for scr in ch["screens"]:
-                if scr.get("asset_id") == asset_id and scr.get("tension_note"):
-                    note = scr["tension_note"].strip()
-                    if note and note not in notes:
-                        notes.append(note)
-        return notes
+                aid = scr.get("asset_id")
+                note = (scr.get("tension_note") or "").strip()
+                if aid and note:
+                    grouped.setdefault(aid, {})[note] = None
+        # A composer without a snapshot must keep observing external edits.
+        if self.inventory is not None:
+            self._notes_by_asset = {aid: list(notes) for aid, notes in grouped.items()}
+        return list(grouped.get(asset_id, {}))
 
     def compose_for_asset(self, asset_id: str, *, trial_candidate: str | None = None) -> dict[str, Any]:
         asset = self._asset(asset_id)
@@ -74,6 +80,15 @@ class PromptComposer:
         is_portrait = asset["kind"] == "portrait"
         width, height = self.assets_mgr.image_size(asset)
         aspect = "4:5" if is_portrait else self._aspect_label()
+        if self.ws.config.get("asset_mode") == "author" and asset["kind"] in ("character", "prop"):
+            # Keep the numbered receipt usable without constructing a generation request.
+            return dict(asset_id=asset_id, author_supplied=True, aspect=aspect, references=[],
+                        waiting_for=None, parent_candidate_id=None, trial_parent=False,
+                        global_directive={}, agent_brief="", shot_only_brief="", reuse_brief="",
+                        detailed_prompt="", negative_prompt="", channels=dict(
+                            conversational=dict(prompt="", shot_only_prompt="", reuse_style_prompt=""),
+                            node_or_webui=dict(positive="", negative="", shot_positive="", shot_negative="",
+                                              width=width, height=height, mode="author", suggested_denoise=None)))
         references: list[dict[str, str]] = []
 
         # 1. Blocking whitebox reference or parent asset (for local diffs)
@@ -135,7 +150,7 @@ class PromptComposer:
             if cid == asset_id or not (c_asset := self._asset(cid)):
                 continue
             desc = (c_asset.get("appearance") or c_asset.get("prompt_brief") or c_asset.get("description")).strip()
-            if desc:
+            if desc and self.ws.config.get("asset_mode") != "author":
                 char_clauses.append(f"{c_asset['title']}：{desc.rstrip('。.')}")
             c_img, stage = self._reference(c_asset)
             if c_img and stage == "selected":
@@ -148,7 +163,10 @@ class PromptComposer:
 
         # 4. Story tension & composition fusion
         core_parts: list[str] = []
-        if asset.get("prompt_brief"):
+        brief = asset.get("render_brief")
+        if brief:
+            core_parts.append(_sentence(brief))
+        elif asset.get("prompt_brief"):
             core_parts.append(_sentence(asset["prompt_brief"]))
         else:
             screen_notes = self._find_screen_tensions(asset_id)
@@ -156,20 +174,17 @@ class PromptComposer:
                 core_parts.append(_sentence(screen_notes[0]))
             elif asset.get("description"):
                 core_parts.append(_sentence(asset["description"]))
-        if asset.get("composition_note"):
+        if not brief and asset.get("composition_note"):
             core_parts.append(_sentence(asset["composition_note"]))
-        if char_clauses:
+        if not brief and char_clauses:
             core_parts.append(_sentence("登场角色特征——" + "；".join(char_clauses)))
 
-        if asset["leave_dialogue_space"]:
+        if not brief and asset["leave_dialogue_space"]:
             pct = round(self.ws.config.get("dialogue_box_ratio", 0.25) * 100)
             core_parts.append(f"画面下方约 {pct}% 区域保持层次简洁干净，留出视觉小说对话框阅读空间，避免关键面部或核心道具被遮挡。")
 
         # A deliberately short art-direction pass replaces the auto-assembled
         # paragraphs. Keep the original notes editable and available for revision.
-        brief = asset.get("render_brief")
-        if brief:
-            core_parts = [_sentence(brief)]
         if is_diff:
             lead = "编辑所附母图，保持原画幅、机位、光线、笔触和未提及的部分不变。"
             if not brief:
@@ -185,7 +200,9 @@ class PromptComposer:
                     "不画场景、文字、边框或设定排版。优先透明 PNG，不支持透明时用单色浅灰底，不画棋盘格。")
             if has_parent_ref:
                 lead = "从所附人设提取同一个人的脸型、年龄、发式和衣着，重新细画。" + lead
-        elif asset["kind"] in ("character", "prop", "style_anchor"):
+        elif asset["kind"] == "character":
+            lead = "同一人物的全身多视图设定，一张图内等比例并排正面、侧面、背面，统一中性站姿与服饰，素底无字。只展示固定外形，不画剧情动作、表情变化或临时状态。"
+        elif asset["kind"] in ("prop", "style_anchor"):
             lead = ""
         elif brief:
             lead = f"{aspect} 画幅。"

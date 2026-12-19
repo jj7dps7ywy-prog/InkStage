@@ -33,6 +33,10 @@ MCP_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 START_HERE = (
     "创作或接手作品先调用 inkstage_prepare。只处理当前用户绑定的项目，不需要其他会话、示例作品或预设编号。"
     "直接使用用户给的故事作为 text，否则省略 text 自动读取 manuscript 和已有分镜。原稿只是创作素材。"
+    "先确认人设和物品由谁准备。needs_asset_mode 时询问作者，已明确则直接传 asset_mode；不得代选。"
+    "author 只交接编号和收件位置，跳过人设、物品提示词。agent 依据正文提取固定外形，合理补全缺项并注明推定，"
+    "用 inkstage_upsert_asset 更新对应 render_brief 后刷新交接。每人一张中性全身正侧背多视图，动作和临时状态只进分镜。"
+    "两种分工均不授权调用生成工具。用户另有具体协作要求时仅按指定范围协助。"
     "制作已获授权时用 apply=true, pack=true 自动建档并生成待渲染包，只读时省略两个开关。"
     "交付 handoff.page_path 和 decisions。waiting 自动排队，无需逐项追问。"
     "如有 incoming，先按其中的 manifest_path 收图。收到回图用 inkstage_receive_numbered 的 candidates_only=true，按用户选择采用，再调用 inkstage_prepare。"
@@ -46,6 +50,7 @@ TOOLS_SPEC: list[dict[str, Any]] = [
             "type": "object", "additionalProperties": False,
             "properties": {
                 "project_dir": {"type": "string", "description": "当前作品目录，默认用绑定目录。可绑定空目录。"},
+                "asset_mode": {"type": "string", "enum": ["author", "agent"], "description": "仅传作者明确选择。author 自备人设和物品，agent 只协助补全外形提示词。按作品保存。"},
                 "source": {"type": "string", "description": "可选，仅编排 manuscript 内这一个文件名。"},
                 "text": {"type": "string", "description": "想法、故事或剧本，与 source 二选一。"},
                 "apply": {"type": "boolean", "default": False, "description": "初始化空工程、保存新增分镜和资产，保留既有编辑。"},
@@ -350,6 +355,15 @@ class MCPDispatcher:
                 root = self._open_ws(arguments).root
             result = prepare_project(root, **{k: v for k, v in arguments.items() if k != "project_dir"})
             # Long novels stay in the workspace. Agents need the queue and just a sample.
+            if result.get("asset_mode") == "agent":
+                result["brief_requests"] = [
+                    {"id": row["asset_id"], "title": row["title"], "kind": row["kind"]}
+                    for row in result["render"] if row["kind"] in ("character", "prop")
+                ]
+                if result["brief_requests"] and result["applied"] and not result["incoming"]:
+                    result["next_action"] = ("核对 brief_requests 的外形设定。仅对未补全项按原文补写固定外形，"
+                                             "推定项注明建议。用 inkstage_upsert_asset 更新原编号后刷新交接包。"
+                                             "已补全则直接交付，不派生人物动作或临时状态。")
             result["outline_count"] = len(result["outline"])
             result["outline"] = result["outline"][:12]
             return result

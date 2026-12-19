@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>墨台 · 只读排演</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/web/app.css">
+  <link rel="stylesheet" href="/web/theme-ios.css">
+  <link rel="stylesheet" href="/web/workbench.css">
+  <link rel="stylesheet" href="/web/rehearsal.css">
+  <script src="/web/surface.js"></script>
+</head>
+<body>
+  <script type="module">
+    import { openRehearsal } from "/web/rehearsal.js";
+    inkTheme();
+    openRehearsal({standalone: true, load: async () => {
+      const response = await fetch("/api/rehearsal", {cache: "no-store"});
+      if (!response.ok) throw new Error("请检查作品是否已由其他会话打开。");
+      return (await response.json()).plan;
+    }});
+  </script>
+</body>
+</html>

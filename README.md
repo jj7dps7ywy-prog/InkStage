@@ -2,16 +2,31 @@
 
 [English](#english) · [版本记录](CHANGELOG.md) · [参与开发](CONTRIBUTING.md) · [本地数据与安全](SECURITY.md)
 
-**v3.2 · Python 包 0.2.0 · MIT**
+**墨台 v3.3 · Inkstage 0.3.0 · MIT**
 
 从一份故事开始，依次生成分镜、筛选候选图、交付插画任务，再导出可离线试玩的 HTML 和可接入 Ren’Py 的章节。仓库只带公开示例。Windows 独立窗口、浏览器工作台和本地 Agent 共用作品目录。
 
 ```sh
-python -X utf8 -B inkstage.py -p ../my-vn prepare --text "停电那晚，整座城市只剩最后一盏灯。" --apply --pack
+python -X utf8 -B inkstage.py -p ../my-vn prepare --asset-mode author --text "停电那晚，整座城市只剩最后一盏灯。" --apply --pack
 python -X utf8 -B inkstage.py -p ../my-vn serve --open
 ```
 
 首次使用请准备 Python 3.10+。素材导入与媒体导出需 ffmpeg、ffprobe。Windows 独立窗口的额外组件见下文。
+
+### 只读排演
+
+在故事板上选一句，点击「从这句排演」。在右侧试换候选、母图或本章其他镜头，再点「连看前后」。排演使用已保存章节，原有草稿留在故事板。试换只保留一处，切换模式或退出即还原。需要精确对照历史选图时，用「载入选图」选择带本章 `scene_sha256` 和各资产 `candidate`、`sha256` 的 JSON 清单。点「选图差异」可逐处比较试读与当前采用优先预览。此处只比较选图和可用性，不比较台词或裁切。
+
+- 方向键逐幕查看，`/` 搜索，`P` 连放或停止，`B` 在试换幕切换原图与试图，`H` 隐藏文字和头像，`M` 静音。按 Esc 先收起面板、停止连放，再返回故事板。
+- 有选项时停止连放。未确定来路的后续内容仅支持逐幕检查。定位显示过场结束态，连放才会进入音效、语音和本章内沿用的配乐。未指定时长的句子按字数估时。
+- 如需在不创建任何作品文件的情况下查看旧章，可以在 Windows 使用独立排演窗口。下方的项目、章节、幕号是示例。可省略 `--chapter` 和 `--screen` 从首章首幕开始，已有试读选图时可追加 `--selection ../selection.json`。作品正被其他会话占用时，在该会话的故事板内排演即可。
+
+```sh
+python -X utf8 -B inkstage.py rehearse -p ../my-vn --chapter chapter-01 --screen s001
+python -X utf8 -B inkstage.py rehearse -p ../my-vn --json
+```
+
+第二条命令可跨平台读取本章排演数据。输出含作品文字和相对媒体引用，请仅交给有权读取该作品的工具。独立窗口仅允许读取本章引用的媒体，关闭窗口即结束。打开前会核验清单与原件，缺件显示原因。该功能用于排演，不会自动采用、补画或导出。
 
 `inkstage` 是一款面向独立创作者的**视觉小说（VN）本地创作工作台与跨 AI Agent Harness 开源插件**。用画廊管理 CG、背景和差分，在故事板上编排剧本分屏，也可以筹备 PV 并交接剪辑时间线。
 
@@ -41,13 +56,20 @@ Windows 版可双击 `src/inkstage/window.pyw`，每次从最近作品中选择�
 
 工作台里打开「创作 → 自动编排」，粘贴一句想法，或从桌面拖入 UTF-8 的 `.txt`、`.md`。预览分镜后，选择「保存分镜」或「保存并生成待渲染包」。已有章节保留原顺序。新章按文件名的自然顺序追加，重复稿跳过。同一原稿修改后会提示核对，不会覆盖手工编辑的分镜。
 
+停笔后会自动预览。多级 Markdown 章标题、引号内的对白和姓名后的括号提示按原稿识别。说话人或小像有多种可能时，请从「待决定」回到对应位置核对。当前章的跳转目标只在本章查找。批量读取时，无法解码的文件单独列出，其余原稿仍可预览。
+
+已有自动交接包且制作输入未变时，重新打开自动编排即可直接进入原包。自动包在「自动编排」中更新，手工包只匹配其他手工包。拖回图片后，收件箱会核对所选批次。多批命中同一编号时请先选批次。「仅收匹配项为候选」不会采用。整批采用前再次核对文件，发现变更请重新检查。手动归位仍可展开使用。
+
 也可以直接指定一个新目录。下面的命令把原文件复制为项目中的独立原稿，自动初始化项目并准备第一批可画任务。
 
 ```bash
-python -X utf8 -B inkstage.py -p ../my-vn prepare --file ../story.txt --apply --pack --json
+python -X utf8 -B inkstage.py -p ../my-vn prepare --file ../story.txt --asset-mode author --apply --pack --json
 python -X utf8 -B inkstage.py -p ../my-vn serve
 ```
 
+- 首次提供原稿时先确认人设与物品分工。未确认会返回 `needs_asset_mode`，不写入分镜。以上示例假设作者选了 `author`（自备，只有编号和收件，不写人设与物品提示词）。`agent` 表示宿主 Agent 按原文补全外形提示词，推定项另行说明。两种都不自动生图。选择随作品保存，可在自动编排内更改。
+- 每人只需一张中性全身正、侧、背多视图。动作、神情和临时状态归分镜。对白小像单独引用已采用人设。
+- 从本机工作台打开目录可调用系统文件管理器，独立 HTML 页使用相对目录链接，另保留路径复制。
 - 省略 `--apply --pack` 只做预览。已有原稿时可省略输入。可用 `--text` 直接传正文，或把多篇原文放进项目的 `manuscript/` 后运行 `prepare`。用 `--source 02.md` 单独处理一篇。绑定新目录时请用空目录或只放有 `manuscript/` 的目录。
 - 普通叙述按段落、标点、换景词拆分。可用 `# 章名`、`场景：地点`、`姓名：对白`、`【姓名】对白`、`差分：动作变化` 提高准确度。结构化分屏支持 `## s001 | asset: sky | kind: cg`、分支和音轨。短想法只会生成初稿，复杂的视角、指代和潜台词需复核。
 - 先画人设，采用后解锁对应场景和对白半身像。衍生图等母图。已有候选的项目进入待决定清单。重新运行 `prepare --apply --pack` 会复用或更新自动包 `production-ready`，手工包独立保留。若收件箱已有对应回图，会先提示核对编号，避免刷新时丢失收件单。多批并行、有在途旧单时，可另建具名手工包。
@@ -83,7 +105,9 @@ python -X utf8 -B inkstage.py -p ../my-demo-vn export renpy --name demo-release
 | 在哪里 | 常用操作 |
 | --- | --- |
 | 剧本故事板 | 按 `/` 搜幕号、说话人或台词，回车打开第一项。左右方向键切幕，`H` 隐藏或恢复对白，`Ctrl+S` 或 `⌘S` 保存本幕。 |
-| 资产画廊 | 按 `/` 搜名称、编号或标签。点「待画」缩小范围，选中一项后核对构图白模与候选图。 |
+| 资产画廊 | 按 `/` 搜名称、编号、人物、幕号或标签。用空格组合关键词，Esc 清除筛选。共用画面可选对应章节和台词返回故事板。「本张交接页」优先打开审看批次，否则打开最近含这张图的交接包。 |
+| 收件箱 | 核对缩略图和文件名，复制缺图文件名。仅收候选后点「逐张查看」，左右键切图，采用需另行操作。 |
+| 交接页 | 按 `/` 搜编号、名称、参考人物或首次使用的幕号。左右键切任务，`[` 和 `]` 切参考图。在允许本地存储时按收件单记住上次查看的任务，指定镜头链接优先。 |
 | 长视频 / PV | 在筹备单里逐镜调序、编辑时长和描述，也可批量粘贴镜头。 |
 | 导出与试玩 | 点「查看首个待补画面」跳回故事板。缺小像或叠加图的分屏也算待补。用 `export renpy --strict` 禁止画面回退。 |
 
@@ -237,6 +261,6 @@ python -X utf8 -B inkstage.py -p ../my-demo-vn serve
 python -X utf8 -B tests/run_all.py
 ```
 
-To start with your own story, run `inkstage -p ../my-vn prepare --file ../story.txt --apply --pack --json` or call `inkstage_prepare` with the story in `text`. Leave out both flags to preview. The draft, render queue, pending choices and dependencies are scoped to the bound workspace.
+To start with your own story, run `inkstage -p ../my-vn prepare --file ../story.txt --asset-mode author --apply --pack --json` or call `inkstage_prepare` with the story in `text`. Leave out both flags to preview. The draft, render queue, pending choices and dependencies are scoped to the bound workspace.
 
 Open the loopback URL printed by `serve`. Add `--app` to request a standalone window. Keep manuscripts and project assets in a separate workspace outside the source checkout. A local assistant can read [the Inkstage skill](skills/inkstage/SKILL.md) and use the CLI or stdio MCP configuration above.

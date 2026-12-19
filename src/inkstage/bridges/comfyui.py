@@ -167,6 +167,8 @@ def asset_api_graph(
     if any(value is not None and not isinstance(value, str) for value in (positive, negative)):
         raise ValueError("正向和负向提示词须为文本")
     composed = PromptComposer(workspace).compose_for_asset(asset_id)
+    if composed.get("author_supplied"):
+        raise ValueError("人设和物品由作者自备，不生成工作流。")
     params = composed["channels"]["node_or_webui"]
     # Overrides affect only the edited channel.
     pos_global = params.get("global_positive", "") if positive is None else ""

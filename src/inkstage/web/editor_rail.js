@@ -10,7 +10,7 @@ export function mountEditor(root, { snapshot, scope, header, rows, detail, selec
     const pending = reuse && view.pending;
     const position = reuse ? [view.list.scrollTop, view.list.scrollLeft] : [0, 0];
     const story = scope.startsWith("story:");
-    const hint = story ? "搜幕号、角色、台词" : "搜资产编号、名称、标签";
+    const hint = story ? "搜幕号、角色、台词" : "搜编号、名称、人物或幕号";
     root.innerHTML = '<div class="split-layout">' +
       '<aside class="card side-rail">' + header +
       '<div class="rail-tools"><label><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>' +
@@ -33,9 +33,10 @@ export function mountEditor(root, { snapshot, scope, header, rows, detail, selec
     stateByRoot.set(root, view);
     const filter = () => {
       const term = search.value.trim().toLowerCase();
+      const words = term.split(/\s+/);
       let hits = 0;
       for (const row of entries) {
-        row.button.hidden = (view.pending && !row.pending) || !row.text.includes(term);
+        row.button.hidden = (view.pending && !row.pending) || !words.every(word => row.text.includes(word));
         if (!row.button.hidden) hits++;
       }
       list.classList.toggle("filtered", !!term || view.pending);
@@ -46,12 +47,18 @@ export function mountEditor(root, { snapshot, scope, header, rows, detail, selec
     search.value = query;
     search.oninput = filter;
     search.onkeydown = e => {
-      if (e.key === "Enter" && !e.isComposing) {
+      if (e.isComposing) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        search.value = ""; view.pending = false; filter(); search.blur(); revealSelection(view);
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
         const hit = entries.find(row => !row.button.hidden);
         if (hit) { search.blur(); view.onSelect(hit.id); }
       }
     };
-    toggle.onclick = () => { view.pending = !view.pending; filter(); };
+    toggle.onclick = () => { view.pending = !view.pending; filter(); revealSelection(view); };
     empty.querySelector("button").onclick = () => { search.value = ""; view.pending = false; filter(); };
     list.onclick = e => {
       const button = e.target.closest(".screen-card");
